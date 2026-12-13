@@ -2,20 +2,20 @@
 
     uv run python scripts/kaggle_push.py build                 # stage kaggle/datasets/sarbloh-agent/sarbloh, no upload
     uv run python scripts/kaggle_push.py dataset -m "E001 ..."  # build + new dataset version
-    uv run python scripts/kaggle_push.py kernel                 # push kaggle/main.ipynb (starts a run)
+    uv run python scripts/kaggle_push.py kernel                 # push kaggle/archive/duck_main.ipynb (the Duck baseline)
     uv run python scripts/kaggle_push.py status | output        # poll the run / download its outputs
-    uv run python scripts/kaggle_push.py prime                  # push kaggle/experimental/002_prime.ipynb (Prime Agent)
+    uv run python scripts/kaggle_push.py prime                  # push kaggle/archive/002_prime.ipynb (Prime Agent)
     uv run python scripts/kaggle_push.py prime-status | prime-output
-    uv run python scripts/kaggle_push.py experimentation        # push kaggle/experimental/sarbloh_experimentation.ipynb
+    uv run python scripts/kaggle_push.py experimentation        # push kaggle/submission.ipynb  (the final submission)
     uv run python scripts/kaggle_push.py experimentation-status | experimentation-output
-    uv run python scripts/kaggle_push.py deepseek               # kaggle/experimental/deepseek_experimentation.ipynb (DeepSeek-V4)
+    uv run python scripts/kaggle_push.py deepseek               # kaggle/archive/deepseek_experimentation.ipynb (DeepSeek-V4)
     uv run python scripts/kaggle_push.py deepseek-status | deepseek-output
     uv run python scripts/kaggle_push.py wheels                 # upload kaggle/datasets/sarbloh-wheels-gemma4
     uv run python scripts/kaggle_push.py wheels-build           # run kaggle/wheels.ipynb (CPU, internet on): vLLM wheelhouse
     uv run python scripts/kaggle_push.py wheels-build-status | wheels-build-output
-    uv run python scripts/kaggle_push.py vllm-bench             # E007: push kaggle/experimental/007_vllm_bench.ipynb
+    uv run python scripts/kaggle_push.py vllm-bench             # E007: push kaggle/archive/007_vllm_bench.ipynb
     uv run python scripts/kaggle_push.py vllm-bench-status | vllm-bench-output
-    uv run python scripts/kaggle_push.py alignment              # Alignment/alignment.ipynb (LoRA SFT + RL) on a T4
+    uv run python scripts/kaggle_push.py alignment              # Alignment/notebooks/kaggle_t4_smoke.ipynb (LoRA SFT + RL) on a T4
     uv run python scripts/kaggle_push.py alignment-status | alignment-output
     uv run python scripts/kaggle_push.py alignment-sync         # only refresh the notebook's generated source cells
 
@@ -39,7 +39,7 @@ REPO = Path(__file__).resolve().parents[1]
 KAGGLE = REPO / "kaggle"
 DATASET_DIR = KAGGLE / "datasets" / "sarbloh-agent"  # holds LICENSE + dataset-metadata.json; sarbloh/ is rebuilt
 KERNEL_DIR = KAGGLE / ".push" / "main"
-NOTEBOOK = KAGGLE / "main.ipynb"
+NOTEBOOK = KAGGLE / "archive" / "duck_main.ipynb"
 SETTINGS = REPO / "scripts" / "kaggle_settings.json"
 EXCLUDE = {"legacy", "__pycache__"}
 
@@ -157,7 +157,7 @@ def push_kernel() -> None:
 
 def push_prime(key: str = "prime") -> None:
     """Prime Agent notebook: its own kernel slug and inputs (settings[key]); the agent code comes from the
-    git-linked dataset the owner updates, not from build(). key "experimentation" runs Sarbloh-Experimentation, and
+    git-linked dataset the owner updates, not from build(). key "experimentation" runs the agent in Sarbloh/, and
     "deepseek" runs it on DeepSeek-V4-Flash."""
     s = settings()
     p = s[key]
@@ -240,7 +240,7 @@ def check_models(models: list[str]) -> None:
         sys.exit(f"model sources unreachable (wrong framework/variation/version?), not pushing: {bad}")
 
 
-def push_glm(key: str = "glm", root: str = "Sarbloh-Experimentation") -> None:
+def push_glm(key: str = "glm", root: str = "Sarbloh") -> None:
     """GLM-5.3-Flash on llama.cpp: settings[key]'s notebook with the whole ``root`` tree (harness/ + rlm/) embedded
     as a base64 tar.gz, so the run tests the working tree without a sarblohagent dataset update."""
     import base64
@@ -302,10 +302,10 @@ def _cell(cid: str, kind: str, text: str) -> dict:
 
 def sync_alignment(nb_path: Path) -> dict:
     """Refresh, in place, the notebook's generated source cells: one marker cell (makes the dirs, writes
-    SOURCES_META.json) and one ``%%writefile alignment_src/<file>`` cell per Alignment/lora_*.py and data/*.jsonl.
+    SOURCES_META.json) and one ``%%writefile alignment_src/<file>`` cell per Alignment/lora_*.py and the smoke fixture.
     Everything else in the notebook is hand-edited and left alone, so the file on disk is exactly what gets pushed."""
     root = REPO / "Alignment"
-    files = [*sorted(root.glob("lora_*.py")), *sorted((root / "data").glob("*.jsonl"))]
+    files = [*sorted(root.glob("lora_*.py")), root / "fixtures" / "smoke3.jsonl"]
     rels = [f.relative_to(root).as_posix() for f in files]
     meta = {"git_sha": git("rev-parse", "--short", "HEAD"),
             "dirty": bool(git("status", "--porcelain", "--", "Alignment")),
@@ -343,7 +343,7 @@ def sync_alignment(nb_path: Path) -> dict:
 
 
 def push_alignment() -> None:
-    """Alignment/alignment.ipynb: LoRA SFT (E107) + LoRA RL (E108) in one notebook. The notebook is edited directly;
+    """Alignment/notebooks/kaggle_t4_smoke.ipynb: LoRA SFT + LoRA RL in one notebook. The notebook is edited directly;
     its generated source cells are refreshed from Alignment/ first, then that exact file is pushed. T4 with internet
     on (the model comes from HF): training is not the offline submission, and the RTX Pro 6000 stays reserved."""
     s = settings()
@@ -367,7 +367,7 @@ def push_alignment() -> None:
 
 
 def push_alignment_tpu() -> None:
-    """kaggle/experimental/alignment_tpu.ipynb: LoRA SFT on a Kaggle TPU (Tunix + MaxText, lora_sft.py backend
+    """Alignment/notebooks/kaggle_tpu_tunix.ipynb: LoRA SFT on a Kaggle TPU (Tunix + MaxText, lora_sft.py backend
     "tunix"). Unlike `alignment`, nothing is embedded: the notebook imports Alignment/ from the git-linked repo
     dataset (banwait13/sarblohagent), so update that dataset after committing. Internet on (pip + HF weights)."""
     s = settings()
@@ -453,7 +453,7 @@ def main() -> None:
     elif args.cmd == "vllm-bench":
         push_vllm_bench()
     elif args.cmd == "dsv4-probe":
-        push_vllm_bench("dsv4_probe", "Sarbloh-Experimentation")
+        push_vllm_bench("dsv4_probe", "Sarbloh")
     elif args.cmd == "glm":
         push_glm()
     elif args.cmd == "glm-probe":

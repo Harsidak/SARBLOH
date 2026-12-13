@@ -1,11 +1,11 @@
 # --- path shim: these suites live in tests/ but import from the repo root ---
 import os as _os, sys as _sys
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-for _p in (_ROOT, _os.path.join(_ROOT, "Sarbloh-Experimentation")):  # glm.py lives only there
+for _p in (_ROOT, _os.path.join(_ROOT, "Sarbloh")):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 # --- end shim ---
-"""GLM-5.3-Flash on llama.cpp (Sarbloh-Experimentation/harness/llm/glm.py), without a GPU: the spec is registered,
+"""GLM-5.3-Flash on llama.cpp (Sarbloh/harness/llm/glm.py), without a GPU: the spec is registered,
 the profiles carry their window, tools and images, the effort and the thinking switch reach the server in the
 template's terms, the runtime unpacks the release tarballs (library symlinks kept) and finds the first GGUF shard,
 and the server is launched as llama-server with --alias."""

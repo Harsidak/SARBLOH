@@ -13,8 +13,13 @@ One request:
                     the output then gets the memory receipt and the code-graph change line (``_graph_delta``);
                     then the level-up note
 No tool call: a continuation message (or, if the reply was cut off, the "call the tool now" note) and the turn goes on.
-End of a turn: stuck note, curator (``_maybe_curate``, off by default: it runs at level-ups), scheduler slot
-(``guardrails.end_turn``).
+End of a turn: stuck note, stuck review (``_maybe_review``, only without the review lane), curator
+(``_maybe_curate``, off by default: it runs at level-ups), scheduler slot (``guardrails.end_turn``).
+The stuck review: after 3 h of run time, a game stuck on a level (``review_due``) is reviewed by the curator, in the
+review lane (harness/review_lane.py, its own thread and server request, while the game goes on) or at a turn end. The
+game's own thread applies it before its next request (``_apply_review``): it rewrites GOAL, PLAN, HYPOTHESES and
+FINDINGS of the level, the agent gets the review as a message, and its short form stays a memory section until the
+level is won.
 The guardrails (refused moves, notes that push the model to act, tool-call checks, hard stops) are in guardrails.py.
 There is one tool, ipython: ``recall()`` and ``graph()`` are kernel functions, and the memory is five kernel variables
 (GOAL, PLAN, HYPOTHESES, FINDINGS, SKILLS) copied after every call (``_read_memory``).
@@ -46,6 +51,9 @@ from harness.runtime.skills import codegraph, observation, recalling
 
 # The append-only estimate of one picture: the 640-pixel map plus its panel at 32 pixels per token (patch 16, merge 2).
 IMAGE_TOKENS = 500
+# A stuck review is not started with less than this left in the game: it takes up to 10 minutes, and then the agent
+# needs time to use it.
+REVIEW_MIN_LEFT_S = 900
 
 
 def _wire(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -63,12 +71,15 @@ def system_prompt(cfg: dict[str, Any]) -> str:
                                code_graph=bool(cfg.get("code_graph", True)),
                                reset_move=bool(cfg.get("reset_move", False)),
                                revisit_stop=bool(cfg.get("revisit_stop", False)),
+                               wall_edge_band=int(cfg.get("wall_edge_band") or 0),
+                               replay_stop=bool(cfg.get("replay_stop", False)),
                                code_kept=bool(cfg.get("keep_code", False)),
                                reasoning_kept=bool(cfg.get("keep_reasoning", True)),
                                board_text=bool(p.get("ascii", True)),
                                short_objects=bool(p.get("short_objects", True)) and bool(p.get("segmentation", True)),
                                segmentation=bool(p.get("segmentation", True)),
                                briefing=bool(p.get("briefing", True)),
+                               plain_picture=bool(p.get("plain_picture", False)),
                                observe_view=bool(p.get("observe_view", True)),
                                memory_shown=bool(cfg.get("append_only", True))
                                and bool((cfg.get("memory") or {}).get("in_context", True)))
@@ -138,7 +149,7 @@ class AgentSession:
                       "memory_full": 0, "memory_updates": 0, "turn_yields": 0, "outer_turns": 0,
                       "turn_requests_max": 0,
                       "surprises": 0, "surprise_turns": 0, "stuck_notes": 0, "wall_hits": 0, "auto_resets": 0,
-                      "model_resets": 0, "revisits": 0}
+                      "model_resets": 0, "revisits": 0, "reviews": 0, "review_errors": 0, "review_tokens": 0}
         self._usage_tokens: int | None = None  # prompt tokens of the last call
         self._usage_at = 0                   # messages after this index are estimated at chars/4
         # Measured tokens per chars/4 estimate. Upstream assumes chars/4; ARC grids are digit text and these
@@ -164,6 +175,11 @@ class AgentSession:
         self._act_info: dict[str, Any] | None = None
         self._life_boards: set[bytes] | None = None   # the revisit leash: the boards of this try (guardrails.new_life)
         self._resets_used: dict[int, int] = {}        # level (levels completed) -> resets the agent sent on it
+        # The replay stop (config replay_stop): the moves of this try, the board it started from, and every try that
+        # ended in GAME_OVER as (start board, its moves); see guardrails.check_replay.
+        self._life_moves: list[tuple[int, int | None, int | None]] = []
+        self._life_start: bytes | None = None
+        self._lost_tries: set[tuple[bytes | None, tuple[Any, ...]]] = set()
         self._cell: dict[str, Any] | None = None   # the ipython cell running now: its call, and the acts it made
         # Perception state, the game's memory, and what is pushed after the current reply's tool results.
         self.perception = dict(cfg.get("perception") or {})
@@ -188,6 +204,7 @@ class AgentSession:
         self._act_via: str | None = None
         self._act_predicted: bool | None = None
         self._act_play_id: int | None = None
+        self._act_path: list[Any] | None = None   # the whole play() path, sent with its first move (the replay stop)
         self._pinned_chars = 0
         self._pinned: dict[str, Any] | None = None   # the memory message, kept until a new user message arrives
         self._pinned_for: dict[str, Any] | None = None   # the user message it was built for
@@ -207,6 +224,19 @@ class AgentSession:
         # won, a note says to question the goal and the least tested rule. 0 = off.
         self.stuck_note_tokens = int(cfg.get("stuck_note_tokens") or 0)
         self._stuck_level, self._level_tokens, self._stuck_notes = 0, 0, 0
+        # The stuck review (config memory.review_*): level (0-based) -> the level's reply tokens when its last review
+        # started; a level is reviewed again only after review_min_tokens more.
+        self._reviewed_at: dict[int, int] = {}
+        # Set by run.py when the review lane (harness/review_lane.py) reviews this game: no review at turn ends then.
+        self.review_lane = False
+        # A finished review waiting for this game's own thread (``offer_review`` -> ``_apply_review``).
+        self._review_ready: dict[str, Any] | None = None
+        self._review_lock = threading.Lock()
+        # The review's short form and its level (0-based): a memory section until that level is won (_blocks).
+        self._review: tuple[int, str] | None = None
+        # When the run started (the notebook clock, set by run.main); the review is timed from it. Not set (local
+        # runs, tests): this session's start.
+        self.run_start = float(cfg.get("run_start") or time.time())
         self._shown: dict[str, str] | None = None
         self._states_since_full = 0
         self.memory = GameMemory(memory_root, arc.game.game_id, cfg.get("memory") or {})
@@ -275,6 +305,17 @@ class AgentSession:
         "looked" (code ran without moving, or no tool call), "retry" (overflow or LLM failure: nothing was stored) or
         "answered" (no tool call and the game is over). Called from _loop."""
         tools = self.tools
+        # 1b) Wait for the scheduler slot before building the request, so what arrived while waiting (a stuck review
+        # from the lane) is in it.
+        wait = getattr(self.llm, "wait_slot", None)
+        if callable(wait):
+            try:
+                wait()
+            except Exception as exc:  # noqa: BLE001 - stopped while waiting: the next should_stop ends the game
+                self._log_event({"event": "slot_wait_error", "error": repr(exc)[:300]})
+                time.sleep(1)
+                return "retry"
+        self._apply_review()
         # 2) Drain the old messages (no model call) when the context passes the trigger
         tokens = self._context_tokens()
         if self._wants_drain(tokens):
@@ -284,7 +325,7 @@ class AgentSession:
             # Old builder only: the memory block sent with each request, rebuilt when a new user message arrives.
             newest = self.messages[context.chain_start(self.messages) - 1] if self.messages else None
             if self._pinned is None or self._pinned_for is not newest:
-                self._pinned = context.pinned_message(self.memory.blocks(self._objects), self._game_status())
+                self._pinned = context.pinned_message(self._blocks(), self._game_status())
                 self._pinned_for = newest
                 self._pinned_chars = len(self._pinned["content"])
                 self._log_event({"event": "pinned", **self._pinned})   # not a stored message: the trace needs it
@@ -397,7 +438,7 @@ class AgentSession:
             if self._shown is None or (every and self._states_since_full >= every):
                 self._append(self._memory_full())
             else:
-                blocks = self.memory.blocks(self._objects)
+                blocks = self._blocks()
                 keys = context.changed_sections(blocks, self._shown)
                 if keys:
                     self._shown = dict(blocks)
@@ -472,12 +513,20 @@ class AgentSession:
 
     def _memory_full(self) -> dict[str, Any]:
         """The whole memory as one message. Called at the start (run), from _push, and after a drain, trim or reset."""
-        blocks = self.memory.blocks(self._objects)
+        blocks = self._blocks()
         self._shown, self._states_since_full = dict(blocks), 0
         msg = context.pinned_message(blocks, self._game_status())
         self.stats["memory_full"] += 1
         self.stats["pinned_chars_max"] = max(self.stats["pinned_chars_max"], len(msg["content"]))
         return msg
+
+    def _blocks(self) -> dict[str, str]:
+        """The memory sections, plus the stuck review's short form while its level is not won. Called wherever the
+        memory goes into the context (_memory_full, _push, _request, _drain)."""
+        blocks = self.memory.blocks(self._objects)
+        if self._review is not None and self._review[0] == self.arc.game.state.levels_completed:
+            blocks = {**blocks, "review": self._review[1]}
+        return blocks
 
     def _insert_memory(self) -> None:
         """After a drain or trim: puts the full memory back before the newest user message."""
@@ -587,6 +636,27 @@ class AgentSession:
         f = self.arc.game.state.raw.frame[-1]
         return perception.rows_of(f)
 
+    @staticmethod
+    def _letters(grid: Any) -> list[str]:
+        return ["".join(perception.letter(v) for v in r) for r in perception.rows_of(grid)]
+
+    def _board_before(self) -> list[str] | None:
+        """The board before the newest move, for obs.before in the kernel. Called from _observation."""
+        t = self.arc.transitions
+        return self._letters(t[-1]["before"]) if t else None
+
+    def _move_rows(self, steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Each step with its move as a play() path writes it and the boards before and after it, for moves() in the
+        kernel. Called from _tool_act."""
+        out = []
+        for row in steps:
+            t = self.arc.transitions[row["i"]]
+            a = t["action"]
+            move = "reset" if a == 0 else f"6 {t['y']} {t['x']}" if a == 6 else str(a)
+            out.append({**row, "move": move, "before": self._letters(t["before"]),
+                        "after": self._letters(t["frames"][-1])})
+        return out
+
     def _game_status(self) -> str:
         arc = self.arc
         s = arc.game.state
@@ -620,7 +690,8 @@ class AgentSession:
         if not full:   # the state after moves: the same short direction every turn
             text = f"{text}\n\n{prompts.TURN_NOTE}"
         try:
-            observation.write(self.kernel.session_dir, {**sc.to_json(), "text": full_text})
+            observation.write(self.kernel.session_dir, {**sc.to_json(), "text": full_text,
+                                                        "before": self._board_before()})
         except Exception as exc:  # noqa: BLE001 - the REPL view must never fail an act
             self._log_event({"event": "observation_write_error", "error": repr(exc)[:300]})
         self._obs_rows, self._level_start = rows, False
@@ -659,16 +730,25 @@ class AgentSession:
         _request step 5 and _observation."""
         if not self.vision or self.picture_last or isinstance(msg.get("content"), list):
             return msg
-        png, name = self._picture()
-        out = perception.image_message(str(msg.get("content") or ""), png, msg.get("_step"))
+        pngs, names = self._picture()
+        out = perception.image_message(str(msg.get("content") or ""), pngs, msg.get("_step"))
         out.update({"_full": msg.get("_full"), "_step": msg.get("_step")})
-        if name:
-            out["_image_file"] = name
+        self._name_images(out, names)
         return out
 
-    def _picture(self) -> tuple[bytes, str | None]:
-        """The picture of the current frame (the briefing picture, or the plain frame if the briefing failed) and the
-        file it was saved to under frames/ (None if saving failed)."""
+    @staticmethod
+    def _name_images(msg: dict[str, Any], names: list[str | None]) -> None:
+        """Puts the saved files of a message's pictures on it: ``_image_file`` the first, ``_image_files`` all of them
+        in order (None for one that could not be saved)."""
+        if names and names[0]:
+            msg["_image_file"] = names[0]
+        if len(names) > 1:
+            msg["_image_files"] = names
+
+    def _picture(self) -> tuple[list[bytes], list[str | None]]:
+        """The pictures of the current frame: the briefing picture (the map), and with config
+        ``perception.plain_picture`` the plain frame after it; only the plain frame if the briefing failed. Also the
+        files they were saved to under frames/ (None for one whose saving failed)."""
         rows = self._frame()
         b = self._briefing(rows)
         cell = int(self.perception.get("cell", 10))
@@ -680,19 +760,22 @@ class AgentSession:
                 self.stats["perception_errors"] += 1
                 self._log_event({"event": "perception_error", "where": "picture", "error": repr(exc)[:300],
                                  "traceback": traceback.format_exc()[-2000:]})
-        if png is None:
-            png = perception.render(rows, cell)
-        self.stats["images_sent"] += 1
+        pngs = [png, perception.render(rows, cell)] if png is not None and self.perception.get("plain_picture") \
+            else [png if png is not None else perception.render(rows, cell)]
+        self.stats["images_sent"] += len(pngs)
         self._frames += 1
-        name: str | None = f"frames/img_{self._frames:05d}.png"
-        try:
-            path = self.session_dir / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(png)
-        except Exception as exc:  # noqa: BLE001 - the trace must never fail an act
-            self._log_event({"event": "frame_write_error", "error": repr(exc)[:300]})
-            name = None
-        return png, name
+        names: list[str | None] = []
+        for i, data in enumerate(pngs):
+            name: str | None = f"frames/img_{self._frames:05d}{'_plain' if i else ''}.png"
+            try:
+                path = self.session_dir / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+            except Exception as exc:  # noqa: BLE001 - the trace must never fail an act
+                self._log_event({"event": "frame_write_error", "error": repr(exc)[:300]})
+                name = None
+            names.append(name)
+        return pngs, names
 
     def _add_picture(self) -> None:
         """With ``picture_last``, stores the picture of the board now as a user message at the end of the history, once
@@ -704,12 +787,11 @@ class AgentSession:
         newest = next((m for m in reversed(self.messages) if m.get("_kind") == context.PICTURE_KIND), None)
         if newest is not None and newest.get("_picture_key") == key and context.has_image(newest):
             return
-        png, name = self._picture()
+        pngs, names = self._picture()
         where = f"after step #{self._last_step}" if self._last_step is not None else "at the start"
-        msg = perception.image_message(f"[picture of current state(board), {where}]", png, self._last_step)
+        msg = perception.image_message(f"[picture of current state(board), {where}]", pngs, self._last_step)
         msg.update({"_kind": context.PICTURE_KIND, "_picture_key": key})
-        if name:
-            msg["_image_file"] = name
+        self._name_images(msg, names)
         self._append(msg)
 
     def _observe_called(self) -> str:
@@ -731,7 +813,11 @@ class AgentSession:
         via, self._act_via = self._act_via, None
         predicted, self._act_predicted = self._act_predicted, None
         play_id, self._act_play_id = self._act_play_id, None
+        path, self._act_path = self._act_path, None
         parsed = guardrails.read_moves(self, args)   # all or nothing: nothing runs if one item is bad
+        if self._life_boards is None:
+            guardrails.new_life(self)
+        guardrails.check_replay(self, parsed, path)   # a known losing try is not sent again
         level0 = arc.game.state.levels_completed
         self.stats["act_calls"] += 1
         start = arc.game.action_count
@@ -739,8 +825,6 @@ class AgentSession:
         arc.step_ref = {"session": self.name, "turn": turn, "call": call_id, "code": json.dumps(args),
                         "say": getattr(reply, "content", None), "thought": getattr(reply, "reasoning", None)}
         lines, steps, stop, level_up, new_skills, load, revisit = [], [], None, False, [], {}, False
-        if self._life_boards is None:
-            guardrails.new_life(self)
         for n, (a, r, c) in enumerate(parsed):
             label = guardrails.label(a, r, c)
             try:
@@ -753,6 +837,8 @@ class AgentSession:
                 stop = f"action {n + 1} ({label}) refused: {exc}"
                 break
             st = dict(arc.last_step or {})
+            if a != 0:
+                self._life_moves.append((a, r, c))   # a reset or a level-up starts a new try (guardrails.new_life)
             before_objs = self._objects
             if obs.get("level_up"):
                 self.tracker.reset()
@@ -797,6 +883,7 @@ class AgentSession:
                 stop = "level up"
                 break
             if obs.get("state") == "GAME_OVER":
+                guardrails.record_loss(self)
                 stop = "GAME_OVER"
                 break
             if arc.finished:
@@ -806,8 +893,9 @@ class AgentSession:
         lost = stop == "GAME_OVER"
         restarted = lost and self._auto_reset(turn, lines, steps)
         arc.step_ref = {"session": self.name, "turn": turn, "call": call_id, "after_cell": True}
-        try:   # one line per step for obs.history in the kernel
+        try:   # one line per step for obs.history and moves() in the kernel
             observation.append_history(self.kernel.session_dir, steps)
+            observation.append_moves(self.kernel.session_dir, self._move_rows(steps))
         except Exception as exc:  # noqa: BLE001 - the REPL view must never fail an act
             self._log_event({"event": "observation_write_error", "error": repr(exc)[:300]})
         self.stats["act_actions"] += done
@@ -820,7 +908,8 @@ class AgentSession:
                                              win_levels=arc.game.number_of_levels, level=self._level(),
                                              new_skills=new_skills, loaded_skills=list(load), **self._left()))
         if lost:
-            out.append(prompts.event_message("game_over" if restarted else "game_over_reset", **self._left()))
+            out.append(prompts.event_message("game_over" if restarted else "game_over_reset", **self._left(),
+                                             replay_note=prompts.REPLAY_NOTE if self.cfg.get("replay_stop") else ""))
         plan = mem.working.plan_for(level0) or None
         mem.record_act({"turn": turn, "level": level0, "steps": [x["i"] for x in steps], "plan": plan, "stop": stop})
         self._log_event({"event": "act", "turn": turn, "call": call_id, "plan": plan,
@@ -950,6 +1039,114 @@ class AgentSession:
                          "action_count": self.arc.game.action_count, **rec})
         return rec
 
+    # --- the stuck review ----------------------------------------------------------------------------------
+    def review_due(self, now: float | None = None) -> int | None:
+        """How stuck this game is, when a stuck review is due now: the reply tokens spent on the current level since
+        its last review (or since the level started). None when it is not due: before memory.review_at_s of run time
+        (counted from the notebook start, config run_start), the game over or near its end (REVIEW_MIN_LEFT_S), a
+        review already running or waiting, or fewer than memory.review_min_tokens since the last one. Read by the
+        review lane (any thread) and by ``_maybe_review``."""
+        mc = self.cfg.get("memory") or {}
+        now = time.time() if now is None else now
+        at = float(mc.get("review_at_s") or 0)
+        if at <= 0 or now < self.run_start + at or self.end_reason or self.arc.finished:
+            return None
+        if self.deadline - now < REVIEW_MIN_LEFT_S or self._review_ready is not None:
+            return None
+        level = self._stuck_level
+        if level != self.arc.game.state.levels_completed:   # a level-up this turn: its tokens start at the next reply
+            return None
+        since = self._level_tokens - self._reviewed_at.get(level, 0)
+        return since if since >= int(mc.get("review_min_tokens", 100000)) else None
+
+    def review_job(self, llm: Any) -> dict[str, Any]:
+        """One stuck review of the current level with ``llm``. The lane calls it from its own thread with the shared
+        client (no game slot), so it only reads the game's state; the result goes back with ``offer_review`` and the
+        game's own thread applies it (``_apply_review``). Never raises: a failure is in ``error``."""
+        mc = self.cfg.get("memory") or {}
+        level, tokens = self._stuck_level, self._level_tokens
+        self._reviewed_at[level] = tokens
+        t0 = time.time()
+        res: dict[str, Any] = {"level": level, "tokens": tokens}
+        try:
+            res["rev"] = curator.review(
+                llm=llm, memory=self.memory, level=level,
+                legal=[a for a in self.arc.game.state.available_actions if a != 0], objects=list(self._objects),
+                tokens=tokens, moves_left=self.arc.budget_left, max_tokens=int(mc.get("review_max_tokens", 40000)),
+                overflow=ContextOverflow,
+                timeout_s=max(60.0, min(self.cfg["request_timeout_s"], self.deadline - time.time() - 120)),
+                template_kwargs=effort_kwargs(self.cfg, level + 1),
+                code_graph=codegraph.render(self._graph) if self._graph else "",
+                transitions=list(self.arc.transitions))
+        except Exception as exc:  # noqa: BLE001 - the review must never kill the session
+            res["error"] = f"{type(exc).__name__}: {exc}"[:500]
+        res["duration_s"] = round(time.time() - t0, 1)
+        return res
+
+    def offer_review(self, res: dict[str, Any]) -> None:
+        """Hands a finished review (``review_job``) to this game; it is applied before its next request."""
+        with self._review_lock:
+            self._review_ready = res
+
+    def _apply_review(self) -> None:
+        """Applies a finished review in the game's own thread: the review rewrites the memory of its level
+        (``_write_review``), its message is pushed, and its short form becomes a memory section until the level is
+        won. A review of a level already won is only logged. Called from _request (before the request is built) and
+        _maybe_review."""
+        with self._review_lock:
+            res, self._review_ready = self._review_ready, None
+        if res is None:
+            return
+        level = res["level"]
+        base = {"event": "review", "level": level + 1, "tokens": res.get("tokens"), "duration_s": res.get("duration_s"),
+                "lane": res.get("lane")}
+        if "error" in res:
+            self.stats["review_errors"] += 1
+            self._log_event({**base, "error": res["error"]})
+            return
+        rev = res["rev"]
+        self.stats["reviews"] += 1
+        self.stats["review_tokens"] += int(rev.get("reply_tokens") or 0)
+        moves = sum(1 for r in self.memory.timeline.steps() if r.get("level") == level)
+        if level != self.arc.game.state.levels_completed or self.arc.finished:
+            self._log_event({**base, "moves": moves, "stale": True, **rev})
+            return
+        changed = self._write_review(level, rev)
+        self._log_event({**base, "moves": moves, **rev, "memory": changed})
+        self._push({"role": "user", "content": curator.review_message(rev, moves=moves, level=level, changed=changed)})
+        # From now on the short form is a memory section, so a drain cannot drop it. It is marked as shown: the
+        # message above already says it, and it goes out with the next full memory.
+        self._review = (level, curator.review_memory(rev))
+        if self._shown is not None:
+            self._shown["review"] = self._review[1]
+
+    def _write_review(self, level: int, rev: dict[str, Any]) -> dict[str, Any]:
+        """The review rewrites GOAL, PLAN, HYPOTHESES and FINDINGS of its level (``curator.memory_from_review``): saved
+        in the game's memory, then put into the kernel. Returns what it changed (with ``errors`` if the memory refused
+        a part of it)."""
+        w = self.memory.working
+        new, changed = curator.memory_from_review(w.kernel_values(), level, rev,
+                                                  {h["id"]: h["text"] for h in w.hypotheses if h["level"] == level})
+        wrote = self.memory.sync(new, turn=self.stats["turns"], level=level)
+        if wrote["errors"]:
+            changed["errors"] = wrote["errors"]
+        values = {k: v for k, v in w.kernel_values().items() if k != "SKILLS"}
+        try:
+            ok = self.kernel.set_memory(values)
+        except Exception as exc:  # noqa: BLE001 - the memory is saved; the next cell's sync puts it back
+            ok = False
+            self._log_event({"event": "review_memory_error", "error": repr(exc)[:300]})
+        changed["kernel"] = bool(ok)
+        return changed
+
+    def _maybe_review(self) -> None:
+        """Without the review lane: the stuck review at a turn end, once due (``review_due``); the turn waits for it.
+        Called from guardrails.end_turn."""
+        if self.review_lane or self.review_due() is None:
+            return
+        self.offer_review(self.review_job(self.llm))
+        self._apply_review()
+
     # --- context: system prompt, drain ----------------------------------------------------------------------
     def _system_prompt(self) -> str:
         if self._system is None:
@@ -1012,8 +1209,8 @@ class AgentSession:
         """Drops the oldest whole turns in code (no model call), as the Duck harness does, until the context is under
         drain_target_tokens; what is kept stays word for word. Trims if the newest turn alone is over the target.
         Called from _request step 2 and _on_overflow."""
-        target = int(self.cfg["compaction"].get("drain_target_tokens", 55000))
-        mem = context.pinned_message(self.memory.blocks(self._objects), self._game_status())             if self.append_only and self.memory_in_context else None
+        target = int(self.cfg["compaction"].get("drain_target_tokens", 70000))
+        mem = context.pinned_message(self._blocks(), self._game_status())             if self.append_only and self.memory_in_context else None
         graph = context.graph_message(codegraph.render(self._graph)) if self.code_graph and self._graph else None
         size = lambda m: self._estimate(m) + context.reasoning_tokens(m)
         fixed = (len(self._system_prompt()) + (len(mem["content"]) if mem else 0) +
@@ -1141,6 +1338,7 @@ class AgentSession:
             self._act_via = args.pop("via", None)   # the kernel helper that sent it ("play"), for the trace
             self._act_predicted = args.pop("predicted", None)   # whether the agent predicted this move
             self._act_play_id = args.pop("play_id", None)       # which play() call of the game sent it
+            self._act_path = args.pop("path", None)             # the whole path, with its first move only
         guardrails.check_play(self, cell, args.pop("path_len", None))
         if "memory" in args:   # the memory variables, saved before the moves run
             self._sync_memory(args.pop("memory"), cell)

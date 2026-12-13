@@ -18,14 +18,14 @@ recordings/
 scores/
 Alignment/data/cache/
 
-# --- Third-party material: catalogued in resources/INDEX.md, not redistributed ---
-resources/papers/**
-resources/repos/
-resources/web/
-!resources/papers/**/
-!resources/papers/**/*.meta.yaml
+# --- Third-party material: catalogued in Lab/resources/INDEX.md, not redistributed ---
+Lab/resources/papers/**
+Lab/resources/repos/
+Lab/resources/web/
+!Lab/resources/papers/**/
+!Lab/resources/papers/**/*.meta.yaml
 scripts/Games/
-Alignment/authoring/scripts/
+archive/alignment-authoring/scripts/
 
 # --- Kaggle workspace: notebooks are public; weights, staging and third-party code are not ---
 kaggle/.push/
@@ -34,6 +34,7 @@ kaggle/datasets/Taaf agent/
 kaggle/datasets/sarbloh-agent/sarbloh/
 kaggle/datasets/*/*.whl
 kaggle/reference/
+kaggle/Winners/
 
 # --- Local inference binaries ---
 tools/
@@ -46,10 +47,10 @@ tools/
 *.safetensors
 
 # --- Internal notes and unattributed results ---
-history/legacy_scores/
-planning/SESSION_CONTEXT.md
-planning/GIT_SETUP.md
-planning/MIGRATION.md
+Lab/history/legacy_scores/
+Lab/planning/SESSION_CONTEXT.md
+Lab/planning/GIT_SETUP.md
+Lab/planning/MIGRATION.md
 experiments_*.md
 
 # --- OS / editor / local agent tooling ---
@@ -59,3 +60,6 @@ Thumbs.db
 .vscode/
 .claude/
 .agents/
+
+# public ARC-AGI-3 games (ARC Prize Foundation): not shipped; scripts/fetch_games.py downloads the pinned versions
+eval/real_games/*/

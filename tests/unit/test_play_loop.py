@@ -1,12 +1,12 @@
 # --- path shim: these suites live in tests/ but import from the repo root ---
 import os as _os, sys as _sys
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh-Experimentation")   # these changes are in the experimentation copy only
+_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh")
 for _p in (_ROOT, _os.path.join(_ROOT, _PRIME)):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 # --- end shim ---
-"""``play()`` as the only way to move, and the notes around it (Sarbloh-Experimentation), in a real session on ls20
+"""``play()`` as the only way to move, and the notes around it, in a real session on ls20
 with a scripted model:
 - the system prompt and the tool list teach ``play()`` and never ``act()``;
 - a surprise in ``play()`` reaches the host, and the next turn gets the short cap (surprise_yield_tokens): a reply that

@@ -1,12 +1,12 @@
 # --- path shim: these suites live in tests/ but import from the repo root ---
 import os as _os, sys as _sys
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh-Experimentation")   # these changes are in the experimentation copy only
+_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh")
 for _p in (_ROOT, _os.path.join(_ROOT, _PRIME)):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 # --- end shim ---
-"""The code graph, ``recall()`` and SKILLS in the kernel, and the curator that feeds them (Sarbloh-Experimentation).
+"""The code graph, ``recall()`` and SKILLS in the kernel, and the curator that feeds them.
 It replaces the suite of the old ``hide_code`` stubs, which the code graph replaced.
 - config and prompt: one tool (ipython), ``code_graph`` on, ``hide_code`` gone, the prompt explains ``recall()``,
   ``graph()``, SKILLS and the graph lines, and has no recall tool and no open questions;

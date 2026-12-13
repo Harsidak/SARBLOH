@@ -11,7 +11,7 @@
 [![Blog](https://img.shields.io/badge/Blog-Read-111111?style=for-the-badge&logo=readdotcv&logoColor=white)](https://harsidaksinghbanwait.com/blog/7)
 [![License](https://img.shields.io/badge/License-MIT--0-555555?style=for-the-badge)](LICENSE)
 
-[✨ Getting started](#-getting-started) • [📖 How it works](#-how-it-works) • [🗂️ Repository](#️-repository)
+[✨ Getting started](#-getting-started) • [📖 How it works](#-how-it-works) • [🧪 Experiments](#-experiments) • [🗂️ Repository](#️-repository)
 
 [📌 Citation](#-citation) • [🌻 Acknowledgements](#-acknowledgements) • [📫 Contact](#-contact)
 
@@ -26,7 +26,7 @@ deterministic perception engine before the model reads it, and the model then ac
 
 <div align="center">
 
-**16.53** on the hidden Kaggle set &nbsp;·&nbsp; **143 / 183** public levels in one pass &nbsp;·&nbsp;
+**24.50** final private score on the hidden Kaggle set &nbsp;·&nbsp; **143 / 183** public levels in one pass &nbsp;·&nbsp;
 **35 ms** perception per frame &nbsp;·&nbsp; **one GPU, offline, 9 h**
 
 <img src="Writing/figures/png/per_game.png" width="100%" alt="Efficiency score per public game: SARBLOH against five frontier API models">
@@ -39,8 +39,9 @@ runs.</sub>
 
 > [!NOTE]
 > Public-game scores are a development signal only, since those games are partly memorised by now. The hidden Kaggle
-> score is the uncontaminated number. The paper reports 16.53 (26 Oct 2026); the final leaderboard score at the close
-> was about 17.01, from a later submission the paper does not analyse.
+> score is the uncontaminated number. The paper analyses the 26 Oct 2026 submission (16.53 public, 14.02 private). The
+> final submission (29 Oct) scored 17.07 public and 24.50 private, rank 2,249 of 4,926 teams on the public leaderboard.
+> The leading entries scored above 70, so this is a mid-table result.
 
 *Sarbloh* means "all-steel".
 
@@ -73,7 +74,8 @@ Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 ```bash
 git clone https://github.com/Harsidak/SARBLOH && cd SARBLOH
 uv sync                                   # base environment
-uv run python tests/run_all.py            # CPU-only test suites, under a minute
+uv run python scripts/fetch_games.py      # the 25 public games, pinned versions, from the ARC API
+uv run python tests/run_all.py            # 33 CPU-only test suites, about two minutes
 ```
 
 **See the perception engine on a real frame.** This writes the map, the plain frame, the briefing and the object list:
@@ -85,10 +87,6 @@ cat Writing/figures/perception/ls20/briefing.txt
 
 **Play locally** against any OpenAI-compatible server (llama.cpp, vLLM, SGLang). This tests the plumbing only: a small
 local model's score says nothing about the Kaggle run.
-
-> [!IMPORTANT]
-> Set `local_SFT_RUN = False` in [`Sarbloh/harness/config.py`](Sarbloh/harness/config.py) first. While it is `True`,
-> the local entry point collects traces through the DeepSeek API instead.
 
 ```bash
 cd Sarbloh
@@ -117,16 +115,91 @@ The figure data is committed in [`Writing/data/`](Writing/data/), so this works 
 
 ---
 
+## 🧪 Experiments
+
+Every change started as `Lab/experiments/E###_name/hypothesis.md` (mechanism, prediction, kill criterion) before any
+code was written, and a `verdict.md` was added when the experiment closed. Ids were never reused, so the gaps are
+ideas from [`BACKLOG.md`](Lab/experiments/BACKLOG.md) that never got a folder. Public-game results are smoke tests;
+only the hidden Kaggle score counts as evidence.
+
+**Hidden-set score over time.** These are the main steps out of 33 submissions. The full list is in
+[`kaggle_submissions.csv`](Lab/history/kaggle_submissions.csv), and the commit behind each step is in
+[`LEDGER.md`](Lab/history/LEDGER.md).
+
+| Date | Private | Public | What changed |
+| --- | ---: | ---: | --- |
+| 28 Sep to 3 Oct | 0.00 to 0.95 | 0.00 to 0.27 | Prime Agent port on Gemma-4-31B and Qwen3.8-27B |
+| 5 Oct | 4.52 | 5.14 | Qwen3.8-Flash-Next on SGLang |
+| 8 Oct | 6.15 | 5.65 | Python tool and action tool merged into one |
+| 21 Oct | 9.87 | 10.98 | |
+| 26 Oct | 14.02 | 16.53 | the run the paper analyses |
+| 28 Oct | 20.39 | 16.30 | stuck review, curator upgrade, more guardrails |
+| **29 Oct** | **24.50** | **17.07** | **final submission:** geometry tools |
+
+<details>
+<summary><b>Experiment index (35 folders)</b></summary>
+
+*Outcome* is taken from the folder's `verdict.md` where one exists; "no verdict" means the folder has only a
+hypothesis. *Final agent* says whether the mechanism is in the code of the 24.50 submission (`Sarbloh/`).
+
+| Id | Experiment | Axis | Outcome | Final agent |
+| --- | --- | --- | --- | --- |
+| [E001](Lab/experiments/E001_duck_fast_vllm) | Tufa Labs' Duck agent with a faster vLLM serving layer | serving | baseline, no verdict | no |
+| [E02](Lab/experiments/E02_png_scaled_perception) | Whole frame as a 10× PNG instead of cell deltas | perception | kept | yes |
+| [E03](Lab/experiments/E03_segmentation_ascii) | Segmented objects and an ASCII grid next to the image | perception | kept | replaced by E116 |
+| [E003](Lab/experiments/E003_prime_harness_smoke) | Prime Agent harness, 1-hour smoke on Kaggle | harness | plumbing pass, agent fail | harness base |
+| [E004](Lab/experiments/E004_forced_harness_local) | Host-forced compaction and a per-cell action cap | harness | inconclusive, superseded | no |
+| [E005](Lab/experiments/E005_prime_fidelity) | Faithful Prime host and a precise ARC interface | harness | 1 of 76 levels; harness pass, agent fail | harness base |
+| [E006](Lab/experiments/E006_dedicated_tools) | Dedicated tools, planner, REPL world model | action policy | no verdict | replaced by one tool |
+| [E007](Lab/experiments/E007_vllm_dual_model) | One vLLM layer for Qwen3.8-27B and Gemma-4-31B | serving | measured; superseded by SGLang | no |
+| [E008](Lab/experiments/E008_perception_memory) | Perception after every move, agent-owned memory | perception, memory | no verdict | memory base |
+| [E08](Lab/experiments/E08_transition_database) | Queryable transition database | memory | kept as a JSON log in the REPL | became `moves()` |
+| [E018](Lab/experiments/E018_wrong_rulebook) | Per-game store of refuted rules | memory | no verdict | no |
+| [E021](Lab/experiments/E021_versioned_goal) | Explicit, versioned goal hypothesis | memory | useful (owner), score not measured | no |
+| [E022](Lab/experiments/E022_level_review) | Review of the whole level at every level-up | memory | plumbing pass, score not measured | curator at level-ups |
+| [E039](Lab/experiments/E039_lessons_reconcile) | Correct the lessons graph against refuted rules | memory | no verdict | no |
+| [E84](Lab/experiments/E84_quantisation) | Quantisation formats on the RTX Pro 6000 | serving | kept: NVFP4 | yes |
+| [E105](Lab/experiments/E105_oracle_briefing) | Same model with and without a written briefing | diagnosis | briefing cleared the level in ~6 actions | motivated the briefing |
+| [E106](Lab/experiments/E106_timeline_toon) | Timeline in TOON instead of JSON | memory | no verdict | no |
+| [E107](Lab/experiments/E107_lora_sft_pipeline) | LoRA SFT pipeline on a Kaggle T4 | training | kept: pipeline passes | no (SFT played worse) |
+| [E108](Lab/experiments/E108_lora_rl_pipeline) | LoRA GRPO pipeline beside SFT | training | kept: pipeline passes | no |
+| [E109](Lab/experiments/E109_sglang_serving) | SGLang instead of vLLM (FP8) | serving | inconclusive, superseded by E112 | no |
+| [E110](Lab/experiments/E110_fast_thinking_prompts) | Prompts that keep thinking short | prompts | no verdict | not traced |
+| [E111](Lab/experiments/E111_priority_scheduler) | GPU time to the games most likely to score next | scheduling | no verdict | yes (`scheduler.py`) |
+| [E112](Lab/experiments/E112_nvfp4_sglang_serving) | NVFP4 + MTP on SGLang | serving | kept: over 500 tok/s at 10 streams | yes |
+| [E113](Lab/experiments/E113_engine_world_model) | Agent writes the game in `arcengine` | world model | parked, never started | no |
+| [E114](Lab/experiments/E114_harness_self_evolution) | Harness self-evolution with a frozen model | harness | parked, never started | no |
+| [E115](Lab/experiments/E115_perception_lab) | Perception lab: eight ways to read one frame | perception | kept: X8 fusion wins | yes |
+| [E116](Lab/experiments/E116_x8_perception) | X8 perception in the agent, one `observe()` | perception | no verdict | yes (`perception.py`) |
+| [E117](Lab/experiments/E117_act_to_verify) | Verify by acting, not by writing checks | verification | no verdict | yes, via E123 |
+| [E118](Lab/experiments/E118_level_skills) | Skills written at every level-up | memory | no verdict | yes (curator) |
+| [E119](Lab/experiments/E119_engine_rebuild) | Rebuild the game in `arcengine`, then plan | world model | not run | no |
+| [E120](Lab/experiments/E120_glm) | GLM-4.6V as the agent model | model | not run | no |
+| [E121](Lab/experiments/E121_sft_wire_trace) | SFT traces from the exact requests sent | training | no verdict | yes (`tracing`) |
+| [E122](Lab/experiments/E122_guardrails) | Catalogue of the Duck's guardrails | harness | catalogue; ported 27 Oct | yes (`guardrails.py`) |
+| [E123](Lab/experiments/E123_play_until_surprise) | `play()`: send a whole plan, stop at the first surprise | action policy | no verdict | yes |
+
+</details>
+
+---
+
 ## 🗂️ Repository
 
 ```
-Sarbloh/                   the agent the paper describes  (harness/ is ours, rlm/ is Prime Agent's kernel, MIT)
-Sarbloh-Experimentation/   the lab copy where every experiment ran first
+Sarbloh/                   the agent of the final submission  (harness/ is ours, rlm/ is Prime Agent's kernel, MIT)
 Alignment/                 LoRA SFT + GRPO pipelines (built and tested; not used in the submission)
+archive/                   superseded code: the 27 Oct agent copy and the retired SFT-authoring pipeline
 Writing/                   the paper: LaTeX source, figures, data, and the scripts that rebuild them
-kaggle/                    notebooks, including the last submission
-eval/                      official RHAE scorer, the 25 public games for offline play
-experiments/               one folder per experiment: hypothesis.md before code, verdict.md after
+kaggle/                    submission.ipynb (the final submission), wheel builders; archive/ holds retired launchers
+eval/                      official RHAE scorer; games.lock.json pins the 25 public games (fetched, not shipped)
+tests/                     CPU-only test suites (scripts, not pytest): uv run python tests/run_all.py
+scripts/                   game download, Kaggle push/poll/download, local llama.cpp server, trace ingestion
+Lab/                       the research record
+  experiments/             one folder per experiment: hypothesis.md before code, verdict.md after
+  history/                 run ledger and the full Kaggle submission history (kaggle_submissions.csv)
+  planning/                roadmap, mistakes log, architecture decisions, early designs
+  resources/               index of papers, repos and official rules used (third-party files not redistributed)
+CLAUDE.md                  the operating spec the coding agents worked under, kept as it was used
 ```
 
 <details>
@@ -137,8 +210,8 @@ experiments/               one folder per experiment: hypothesis.md before code,
 - **Sending only frame deltas.** Effects far from the changed cells disappeared, so the model looped.
 - **Separate tools for code and moves.** Merging them into `await play()` raised the hidden score from 5.14 to 5.65.
 
-More in the paper's appendix, [`planning/MISTAKES.md`](planning/MISTAKES.md) and
-[`history/LEDGER.md`](history/LEDGER.md).
+More in the paper's appendix, [`Lab/planning/MISTAKES.md`](Lab/planning/MISTAKES.md) and
+[`Lab/history/LEDGER.md`](Lab/history/LEDGER.md).
 </details>
 
 ---
@@ -189,8 +262,8 @@ Milestone #1 winner and our baseline throughout.
 ## 📜 Licence
 
 MIT-0: see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). `Sarbloh/rlm/` is vendored from Prime Agent and keeps its MIT
-licence. The public games in `eval/real_games/` belong to the ARC Prize Foundation. Model weights and third-party
-repositories are not redistributed.
+licence. The public ARC-AGI-3 games belong to the ARC Prize Foundation and are not in this repository:
+`scripts/fetch_games.py` downloads the pinned versions. Model weights and third-party repositories are not redistributed.
 
 ## 📫 Contact
 

@@ -98,8 +98,10 @@ How to read it:
 
 PICTURE_HELP = """{picture_where}
 The picture is a map of the board. Open floor is light, walls are dark and hatched, and the HUD at the edge is drawn again, larger, on the right. 
-Each object has a box and a tag with its id and its guessed role, for example `10: YOU?`. Use the picture to see the layout and understanding, and your code for exact cells.
+Each object has a box and a tag with its id and its guessed role, for example `10: YOU?`. Use the picture to see the layout and understanding, and your code for exact cells.{plain_note}
 """
+PLAIN_NOTE = ("\nA second picture comes right after the map: the same board plain, exactly as the game draws it, with "
+              "nothing drawn on it. Look at it when a tag or a box on the map hides something.")
 
 TOOLS_DETAILED = """
 How to use tools:
@@ -119,13 +121,38 @@ obs = observe() is a frozen copy of the state at the moment it is called. It doe
 - obs.objects is a list of dicts, one per object (a connected area of one color). Each has `id`, `letter`, `name`, `size`, `bbox` [r0, c0, r1, c1], `hash` (same shape, same hash), `corners`, `parent`, `children`, `adjacent`, `hud` (True for counters and bars at the edge) and `cells` (a list of (row, column), or None for objects over 256 cells). A list comprehension picks out what matters, for example `[o for o in obs.objects if o["letter"] == "R" and not o["hud"]]`.
 - obs.ascii(r0, c0, r1, c1) returns a labelled text window of the rows r0..r1 and columns c0..c1. A window around the objects of interest is a few hundred characters; the whole 64x64 board is about 4,000.
 - obs.change is the change line of the newest move. `obs.history` is the last 20 steps, newest first, each a dict with `i`, `level`, `action`, `change` and `state`.
+- obs.before is the board before the newest move, in the same form as `obs.board` (None before the first move).
 - obs.status holds the level, the moves used and the legal moves; {obs_briefing}`obs.step`, `obs.background` and `obs.legend` complete it.
+
+moves():
+`moves()` is every move of this level so far, oldest first, the tries before a GAME_OVER included. `moves(all_levels=True)` is every move of the game. Each is a dict with `i`, `level`, `move` (written as in a `play()` path), `before` and `after` (the boards before and after the move, in the same form as `obs.board`), `change` and `state`. It is free.
+
+frame_diff():
+`frame_diff(before, after)` compares two boards and returns what changed as objects: `changed` (the number of cells that differ) and the lists `moved`, `rotated`, `changed_color`, `appeared` and `disappeared`, at most 30 entries each. Each entry has the `letter`, `size` and its boxes [r0, c0, r1, c1]; `moved` also has `by` [rows, columns] and `rotated` has `turn` (degrees clockwise). `frame_diff()` with no arguments compares `obs.before` with the board now. It is free.
+
+geo:
+`geo` holds geometry for boards and pieces of boards. A board is `obs.board`, a list of lists or a numpy array, and you get back the same kind (numbers stay numbers); a piece is part of a board or an object dict from `obs.objects`. Positions are (row, column) and boxes are [r0, c0, r1, c1]. All of it is free.
+- `geo.rotate(b, turns)` turns a board or piece 90 degrees clockwise per turn; `geo.flip(b, "h")` mirrors it left-right, `"v"` top-bottom.
+- `geo.relate(a, b)`: which turn, mirror, scale and colour change turns piece a into piece b, and how many cells agree (`match` 1.0 is exact); for two objects also how far it moved (`by`).
+- `geo.find(piece, board)`: every place the piece is on the board, turned and mirrored copies too; `min_match=0.8` finds near copies, `recolour=True` copies drawn in other colours (`colors` says which). Use it to see where a piece fits, where a pattern repeats, or where a target shows the shape you control.
+- `geo.symmetry(b)`: how well a board or piece mirrors and turns onto itself, and the cells that break it.
+- `geo.camera(before, after)`: whether the whole view scrolled, and by how much (`by`).
+- `geo.ray(b, r, c, dr, dc)` walks from a cell until something is hit (beams, sliding); `geo.reach(b, start, passable, goal, step=1, size=(1, 1))` the shortest path (as "up", "down", "left", "right") for a block of that size to a place or to a color ("Y"), and the distance to every reachable place.
+- `geo.counters()`: the colors whose number of cells changes move after move on this level (bars, counters, lives), with the usual change per move and the moves that broke the pattern.
+- `geo.track("R")`: where the areas of a color were after each of your last moves, next to the move you sent. Use it to see whether something chases you, runs away, copies or mirrors your moves, or moves only on some moves.
+- `geo.undo_pairs()`: which moves put the board back the way it was (safe to try) and which changed it for good on this level.
+- `geo.verify(step)`: runs your `step(board, move)` model on every move of this level and says how many it gets right (`right` of `moves`), and for the wrong ones (`wrong`) the cells where your board and the real one differ. `read=` turns a board into your own state. Run it before you trust a model or a rule, and before you call a level unwinnable.
+- `geo.atlas()`: every different board this level has shown is a place (0 is the first); it gives the place you are at (`now`), the moves tried from it and where they led (`tried_here`), the moves never tried from it (`untried_here`), the nearest places with untried moves and the path to each (`open`), the areas no click has touched (`never_clicked`) and the moves that lost (`losing`). `geo.atlas(to=5)["path"]` is the way back to place 5. Use it instead of remembering what you tried.
+- `geo.world("R")`: when the view scrolls, puts every board of this level together into one map (`map`, "?" where never seen) and gives where the view is on it (`origin`) and where you are (`you`, for your color "R"). A teleport or new room starts a new piece of map (`pieces`). When only the part near you is lit, `geo.world("R", dark="B")` keeps every cell that was ever lit, so the map grows as you explore.
+- `geo.wins()`: for each level already won, the board just before the winning move (`before`), the move, the moves leading up to it and what was clicked. Compare it with this level to see what has to be true when you win.
+- `geo.cause(what, you="R")`: what makes something happen. `what` is a box [r0, c0, r1, c1] or a color; it splits this level's moves into those that changed it and those that did not, and ranks the conditions that tell them apart: the move, what was in the box, what was next to you, what you moved onto. A `score` of 1.0 explains every change.
+- `geo.search(start, step, is_goal, moves)`: breadth-first search over your own `step(state, move)` model; any state works (a board, a numpy array, a tuple, a dict). Returns the shortest `path` of moves, or None.
 
 play():
 `r = await play(path)` is the only call that changes the game. Each move in `path` counts as one action, except undo ("7"), which is not counted. A call without `await` builds a coroutine and makes no move.
-- `path` is a list of 1 to {act_max} moves made in order. A move is "1" up, "2" down, "3" left, "4" right, "5" the special action, "7" undo,{reset_in_path} or a click "6 r c" (row first: "6 12 40" clicks row 12, column 40; the tuple (6, 12, 40) is the same). One move is a path of one: `await play(["5"])`.
+- `path` is a list of 1 to {act_max} moves made in order. A move is "1" up, "2" down, "3" left, "4" right, "5" the special action, "7" undo,{reset_in_path} or a click "6 r c" (row first: "6 12 40" clicks row 12, column 40; the tuple (6, 12, 40) is the same; rows and columns are 0 to 63). One move is a path of one: `await play(["5"])`.
 - The whole path is sent unless one of these happens: the level is won, GAME_OVER, the game ends, {path_stop}. A timer or animation never stops a path.
-- Before any move is spent, a path is refused with a `RuntimeError` when it has more than {act_max} moves, or when its first move is illegal or unreadable. Catching or reading that error costs nothing. An illegal or unreadable move later in the path stops the path there: the moves before it are made, the rest are not sent.
+- Before any move is spent, a path is refused with a `RuntimeError` when it has more than {act_max} moves, or when its first move is illegal or unreadable{replay_refusal}. Catching or reading that error costs nothing. An illegal or unreadable move later in the path stops the path there: the moves before it are made, the rest are not sent.
 - After a level up, further `play()` calls in the same cell are refused, so the new level is seen before anything else is sent.
 - `predict` checks the path against your model as it runs. It is a function `predict(board, move)`: it receives `obs.board` before each move and returns the board it expects after it, or a dict {{(r, c): letter}} with only the cells it cares about, or None for a move it does not check. Typically it wraps your step model: `await play(path, predict=lambda b, m: step(b, m))`.
 - `state` lets the model work on its own state instead of the board: with `state=my_state_of`, the check compares `predict(my_state_of(obs), move)` with `my_state_of(observe())` after the move, using `==`.
@@ -158,7 +185,7 @@ Skills you can load with `recall()`:
 - code_scoring function, `score(state)`: a number for how close a state is to the goal, such as distance to the target or cells that match. Used to compare candidates, in beam search and A*, and to choose between clicks.
 - code_probe: one test move whose result tells two of your ideas apart. Used when you do not know what a move does or what wins. Once you know what you control, what each move does and the goal, searching the model is cheaper than probing.
 - code_object_tracking: matching objects between two `observe()` calls by `hash`, then color, then nearest `bbox`. Used to find what you control and how far it moved.
-- code_frame_diff: the list of objects that moved, appeared, disappeared or changed size between two `observe()` calls. Used after `play()` to compare the board with what `step()` predicted. If only `hud` objects changed, the move did nothing useful on the board.
+- code_frame_diff: the objects that moved, turned, changed colour, appeared or disappeared between two boards. `frame_diff(before, after)` does exactly this, so use it instead of writing your own. Used after `play()` to compare the board with what `step()` predicted.
 - code_act_loop: send the path one move at a time and compare each move with `step()`. `play(path, predict=...)` does exactly this, so use it instead of writing the loop. It does not stop at a wrong prediction: the whole path is sent and the first difference is reported at the end. If your `step()` works on your own state, pass `state=` too, because `predict` gets the board by default. Used for any path from your search, trusted or not: a correct model costs nothing extra.
 """
 
@@ -200,10 +227,10 @@ ENVIRONMENT = """Python packages: `collections`, `heapq`, `itertools`, `functool
 # 3. Situation messages (user turns or notes sent by the harness at a given moment)
 # =====================================================================================================================
 
-TASK_GAME = """{levels}You have at most {max_actions} moves for the whole game.
-The first state is below. In your first `ipython` call, read `observe()`, find what you might control and what might be the goal, and test that goal with one move. Use what changed to write your model."""
+TASK_GAME = """{levels}{moves}The first state is below. In your first `ipython` call, read `observe()`, find what you might control and what might be the goal, and test that goal with one move. Use what changed to write your model."""
 
-CONTINUE_GAME = "continue"
+CONTINUE_GAME = ("You ended your reply without calling a tool, so nothing ran. Call `ipython` now: read the state with "
+                 "`observe()` if you need it, then send your moves with `await play(path, predict=...)`.")
 
 LEVEL_UP = """LEVEL UP: level {levels_done} of {win_levels} is done. The new level is shown below.
 Your GOAL, PLAN, HYPOTHESES, FINDINGS and SKILLS are all kept.
@@ -220,7 +247,10 @@ LEVEL_NOTE = "This is level {level}. Write its notes under \"L{level}\" in your 
 
 EARLY_LEVELS = 2   # config knobs with "early"/"later" values use "early" on levels 1 and 2
 
-GAME_OVER = """GAME_OVER: this level was lost. Continue"""
+# No wording that the level restarts by itself (run 10-26: the model burned its move bar to get a restart).
+GAME_OVER = """GAME_OVER: this level was lost. Find out why before you send more moves: look at the move marked [GAME_OVER] and the board just before it (`moves()` has every move of this level with the boards before and after it). If a bar or a counter ran out, the level allows only so many moves and the path must be shorter. Fix your `step()` model so it predicts this loss, then search from the board now.{replay_note}"""
+# Added to GAME_OVER with config replay_stop on.
+REPLAY_NOTE = " `play()` refuses a path that repeats a lost try: the same moves from the level's start up to the move that lost."
 
 # GAME_OVER when the host could not restart the level (no moves or time left).
 GAME_OVER_RESET = """GAME_OVER: this level is lost. send `await play(["reset"])`. Your memory is kept."""
@@ -235,6 +265,9 @@ RESET_LINE_MOVE = "\"reset\" is a move too: it restarts the level and loses its 
 REVISIT_PATH_STOP = ("or a move brings back a board already seen since the level started or was last reset (a loop, "
                      "or a move that changed nothing; the 3 rows and columns at each edge are not compared)")
 WALL_PATH_STOP = "or the same move twice in a row changes not one pixel (a wall)"
+# The wall rule with config wall_edge_band above 0: the edge rows and columns are not compared.
+WALL_PATH_STOP_EDGE = ("or the same move twice in a row changes nothing outside the {band} rows and columns at each edge "
+                       "(a wall)")
 
 WIN = "WIN: every level is done, and the game is complete."
 
@@ -272,6 +305,14 @@ ACT_NO_RESET = ("There is no reset move, so nothing was run and no move was spen
 
 ACT_NO_RESETS_LEFT = ("The {allowed} resets of this level are used, so nothing was run and no move was spent.")
 
+# The play() refusal of the system prompt with config replay_stop on.
+REPLAY_REFUSAL = (", or when it would repeat a try of this level that ended in GAME_OVER (the same moves since the "
+                  "level started or was last reset, up to the move that lost)")
+
+ACT_REPLAY = ("Move {at} of this path ({label}) would repeat the exact {total} moves of an earlier try of this level, "
+              "counted from the level's start or its last reset, and that try was lost at this move. Nothing was run and "
+              "no move was spent. Change the path before that move.")
+
 LOW_BUDGET = "Only {left} moves are left for this game."
 
 LOW_TIME = "Only about {minutes} minutes are left."
@@ -300,7 +341,7 @@ EVENT_SNIPPETS: dict[str, str] = {
     "game_over_reset": GAME_OVER_RESET, "win": WIN,
     "act_now": ACT_NOW, "call_tool_now": CALL_TOOL_NOW, "compacted": COMPACTED, "act_too_many": ACT_TOO_MANY,
     "act_illegal": ACT_ILLEGAL, "act_bad_args": ACT_BAD_ARGS, "act_no_reset": ACT_NO_RESET,
-    "act_no_resets_left": ACT_NO_RESETS_LEFT, "low_budget": LOW_BUDGET,
+    "act_no_resets_left": ACT_NO_RESETS_LEFT, "act_replay": ACT_REPLAY, "low_budget": LOW_BUDGET,
     "low_time": LOW_TIME,
     "fix_now": FIX_NOW, "stuck": STUCK, "reuse_code": REUSE_CODE,
 }
@@ -339,6 +380,8 @@ def event_message(kind: str, *, moves_left: int | None = None, minutes_left: int
     ``moves_left`` or ``minutes_left`` is low, a short note is added to the messages in ``NOTE_KINDS``."""
     if kind not in EVENT_SNIPPETS:
         raise ValueError(f"no {kind!r} message; known: {sorted(EVENT_SNIPPETS)}")
+    if kind == "game_over":
+        ctx.setdefault("replay_note", "")   # REPLAY_NOTE with config replay_stop on
     parts = [_fill(EVENT_SNIPPETS[kind], ctx)]
     if kind == "level_up" and new_skills:
         parts.append(_fill(NEW_SKILLS, {"names": ", ".join(new_skills)}))
@@ -362,7 +405,7 @@ def game_system(*, act_max: int, vision: bool = True, picture_last: bool = True,
                 board_text: bool = False, memory_shown: bool = False, short_objects: bool = True,
                 observe_view: bool = True, segmentation: bool = True, briefing: bool = True, code_kept: bool = False,
                 reasoning_kept: bool = True, reset_move: bool = False, revisit_stop: bool = False,
-                **_: Any) -> str:
+                wall_edge_band: int = 0, replay_stop: bool = False, plain_picture: bool = False, **_: Any) -> str:
     """The system prompt (one tool, ipython, with observe(), play(), recall() and graph()), the same for every game.
     ``vision`` says whether pictures are sent and ``picture_last`` whether the picture of the board now is the last
     message of every request (config ``perception.old_images`` off); ``code_graph`` adds the note on the code-graph
@@ -371,11 +414,15 @@ def game_system(*, act_max: int, vision: bool = True, picture_last: bool = True,
     ``memory.in_context``); ``short_objects`` and ``observe_view`` say whether the state after moves lists the changed
     objects and whether `observe()` also puts the full state in the messages (config ``perception``); ``reset_move``
     whether "reset" is a move the agent may send (config ``reset_move``); ``revisit_stop`` whether a path stops at a
-    board seen before in this try (config ``revisit_stop``);
+    board seen before in this try (config ``revisit_stop``); ``wall_edge_band`` how many edge rows and columns the wall
+    rule leaves out (config ``wall_edge_band``); ``replay_stop`` whether a path that repeats a lost try is refused (config
+    ``replay_stop``); ``plain_picture`` whether the plain board comes after the map (config
+    ``perception.plain_picture``, with the briefing on);
     ``code_kept`` and ``reasoning_kept`` whether stored replies keep their code and their thinking (config ``keep_code``,
     ``keep_reasoning``). Other arguments
     (``game_id``, ``win_levels``, ``cwd``) are accepted and not used: they would make the prompt differ between games."""
-    help_text = _fill(PICTURE_HELP, {"picture_where": PICTURE_LAST if picture_last else ""})
+    help_text = _fill(PICTURE_HELP, {"picture_where": PICTURE_LAST if picture_last else "",
+                                     "plain_note": PLAIN_NOTE if plain_picture and briefing else ""})
     pictures = {"picture_after": ", and a picture of the whole board", "picture_start": ", and the picture",
                 "picture_ids": " and on the picture", "picture_help": help_text} if vision else \
         {"picture_after": "", "picture_start": "", "picture_ids": "", "picture_help": ""}
@@ -395,19 +442,22 @@ def game_system(*, act_max: int, vision: bool = True, picture_last: bool = True,
     resets = {"reset_control": RESET_CONTROL_MOVE, "reset_in_path": " \"reset\",", "reset_line": RESET_LINE_MOVE} \
         if reset_move else {"reset_control": RESET_CONTROL, "reset_in_path": "", "reset_line": RESET_LINE}
     stops = {"path_stop": REVISIT_PATH_STOP, "stop_names": '"board seen before", "wall hit twice"'} if revisit_stop \
-        else {"path_stop": WALL_PATH_STOP, "stop_names": '"wall hit twice"'}
+        else {"path_stop": WALL_PATH_STOP_EDGE.format(band=wall_edge_band) if wall_edge_band > 0 else WALL_PATH_STOP,
+              "stop_names": '"wall hit twice"'}
     thinking = "thinking, " if reasoning_kept else ""
     earlier = f"Your earlier {thinking}code and tool outputs" if code_kept else \
         (f"Your earlier {thinking}tool outputs (not your code: in its place you see the code graph of the functions and "
          "classes it defined)")
     return assemble_system(legend=LEGEND_LETTERS, act_max=act_max, graph_note=GRAPH_NOTE if code_graph else "",
                            memory_where=memory, **pictures, **board, **views, **resets, **stops, earlier_kept=earlier,
-                           thinking_note="" if reasoning_kept else THINKING_NOT_KEPT)
+                           thinking_note="" if reasoning_kept else THINKING_NOT_KEPT,
+                           replay_refusal=REPLAY_REFUSAL if replay_stop else "")
 
 
-def task_message(*, game_id: str, max_actions: int, minutes: int, win_levels: int | None = None) -> str:
+def task_message(*, game_id: str, max_actions: int | None, minutes: int, win_levels: int | None = None) -> str:
     levels = f"It has {win_levels} levels. " if win_levels else ""
-    return event_message("start", game_id=game_id, max_actions=max_actions, minutes=minutes, level=1, levels=levels)
+    moves = f"You have at most {max_actions} moves for the whole game.\n" if max_actions is not None else ""
+    return event_message("start", game_id=game_id, moves=moves, minutes=minutes, level=1, levels=levels)
 
 
 def continuation(*, moves_left: int | None = None, minutes_left: int | None = None) -> str:

@@ -17,12 +17,12 @@ choose between thinking harder and running an experiment, run it.
    only when a run, a test or an official source confirms it. Mark anything unproven as UNCONFIRMED.
 2. **Know the environment before the method.** Kaggle's hardware, runtime, offline rules and the ARC-AGI-3 game
    dynamics are facts to verify, not assume (§2). If a fact is missing, go and collect it, snapshot it into
-   `resources/` with provenance, and record it here.
+   `Lab/resources/` with provenance, and record it here.
 3. **Experiment constantly.** Every change is an experiment with a hypothesis, a run and a ledger row (§4). Small
    and fast beats big and careful. Several cheap experiments in flight are better than one perfect one.
 4. **Method follows hardware, not taste.** See the RL lesson below.
 5. **Keep resources and logs current as you go:** papers, repos, blog posts and leaderboards go into
-   `resources/`. Plans go into `planning/`, mistakes into `planning/MISTAKES.md`, and runs into the ledger and the
+   `Lab/resources/`. Plans go into `Lab/planning/`, mistakes into `Lab/planning/MISTAKES.md`, and runs into the ledger and the
    experiment directories. Do it as part of the work, not afterwards.
 
 ### The RL lesson
@@ -50,7 +50,7 @@ is to score at least the Duck's ~4.5 offline (E001). Nothing else is built on un
 `banwait13/sarbloh-agent` (staged in `kaggle/datasets/sarbloh-agent/` by `scripts/kaggle_push.py`). The code
 already written for it is parked, not in use: a ported harness in `sarbloh/harness/{games,runner,vllm,kaggle,local}.py`,
 the vendored Duck in `sarbloh/agent/duck/` and the launcher `kaggle/experimental/001_sarbloh.ipynb`. Experiments are
-chosen from `experiments/BACKLOG.md`.
+chosen from `Lab/experiments/BACKLOG.md`.
 
 **Stage 2, revised (owner decision 2026-09-27): Prime Agent replaces the AVO plan.** `Sarbloh/` implements
 Prime Intellect's Prime Agent (arXiv 2608.23552, MIT) for ARC-AGI-3: `Sarbloh/rlm/` is the upstream Python kernel,
@@ -94,7 +94,7 @@ The thesis the repo exists to defend: **on an interactive benchmark scored by ac
 ## 2. Hard competition facts
 
 Verified against official sources on 2026-09-21. Re-verify anything marked UNCONFIRMED before relying on it.
-Full snapshots live in `resources/official/`.
+Full snapshots live in `Lab/resources/official/`.
 
 ### Dates
 | Gate | Date |
@@ -138,7 +138,7 @@ Human baseline is the upper-median best human action count (third-best completer
 - **GPU notebook <= 9 hours run-time** (Kaggle competition page "Code Requirements", read via the Kaggle API
   2026-10-25). This overrides the 12 hours in the ARC Prize testing policy, which this file wrongly adopted on
   2026-09-21. Whether Kaggle enforces it on the Phase B rerun is UNCONFIRMED: versions with 10 h and 11.5 h Submit
-  budgets completed, but their actual run-times are unknown (see `planning/MISTAKES.md` 2026-10-23).
+  budgets completed, but their actual run-times are unknown (see `Lab/planning/MISTAKES.md` 2026-10-23).
   **Owner decision 2026-10-28:** the Experimentation notebook's Submit budget is 12 h. The three failed Submits
   ("A system error") were Kaggle errors, not the time limit, and 10 h runs complete.
 - **GPU (partly confirmed 2026-09-24, [docs.arcprize.org/arc-prize-2026](https://docs.arcprize.org/arc-prize-2026)):**
@@ -199,20 +199,20 @@ falsified rule is not re-proposed, and a budget governor that aborts a game show
 
 These are not style preferences. Violating them destroys the paper.
 
-1. **Ledger obligation.** Every scored run appends one row to `history/ledger.jsonl` and one line to `history/LEDGER.md`: experiment id, hypothesis, config hash, git SHA, split, RHAE, delta vs baseline, verdict. A run that is not logged did not happen. No retroactive logging.
+1. **Ledger obligation.** Every scored run appends one row to `Lab/history/ledger.jsonl` and one line to `Lab/history/LEDGER.md`: experiment id, hypothesis, config hash, git SHA, split, RHAE, delta vs baseline, verdict. A run that is not logged did not happen. No retroactive logging.
 2. **Held-out protocol.** The split in `eval/splits/heldout_split.json` is frozen. Tune on the tune set. Report on the held-out set. **A gain that does not survive the split is noise and must be recorded as such, not quietly dropped.**
 3. **No public-set tuning.** The public environments are contaminated and mechanically unrepresentative of the private set. Any change justified only by a public-set gain is a liability.
-4. **Hypothesis before code.** Every experiment starts as `experiments/E###_name/hypothesis.md` stating the mechanism, the predicted effect, and the kill criterion. Then the code. Not the reverse.
+4. **Hypothesis before code.** Every experiment starts as `Lab/experiments/E###_name/hypothesis.md` stating the mechanism, the predicted effect, and the kill criterion. Then the code. Not the reverse.
 5. **Kill criteria are binding.** If an experiment hits its stated kill criterion, it is killed and `verdict.md` records why. Extending a dead experiment is how six weeks disappear.
 6. **Tests do not go to the archive.** If a test breaks, fix the test or fix the code. Moving it to an archive folder is forbidden; that is how this repo lost verifiability in August 2026.
-7. **Mistakes log.** Anything that cost more than an hour goes in `planning/MISTAKES.md` with the cause, not just the symptom. Append-only.
-8. **Resources carry provenance.** Every item under `resources/` has a sibling `.meta.yaml` with source URL, retrieval date, and one line on why it is here. No orphan PDFs.
-9. **Never vendor third-party code into the package.** Clones live under `resources/repos/` and are gitignored. Licence compatibility is checked before any code is borrowed.
+7. **Mistakes log.** Anything that cost more than an hour goes in `Lab/planning/MISTAKES.md` with the cause, not just the symptom. Append-only.
+8. **Resources carry provenance.** Every item under `Lab/resources/` has a sibling `.meta.yaml` with source URL, retrieval date, and one line on why it is here. No orphan PDFs.
+9. **Never vendor third-party code into the package.** Clones live under `Lab/resources/repos/` and are gitignored. Licence compatibility is checked before any code is borrowed.
    **Exception (owner decision, 2026-09-25):** the Duck agent is vendored at `sarbloh/agent/duck/` as the control arm. It is
-   copied from `resources/repos/duck-kaggle-bundle`, with imports rewritten and one Windows patch marked `# sarbloh:`. Its
+   copied from `Lab/resources/repos/duck-kaggle-bundle`, with imports rewritten and one Windows patch marked `# sarbloh:`. Its
    licence is **UNCONFIRMED** and must be resolved before any prize submission.
    **Exception (owner decision, 2026-09-27):** Prime Agent is vendored at `Sarbloh/` (MIT, commit 2d24ad4; clone in
-   `resources/repos/prime-agent`). `rlm/` is upstream code, unchanged; `harness/` is ours. `Sarbloh/rlm/LICENSE` (upstream MIT) must stay; the repo
+   `Lab/resources/repos/prime-agent`). `rlm/` is upstream code, unchanged; `harness/` is ours. `Sarbloh/rlm/LICENSE` (upstream MIT) must stay; the repo
    is MIT-0 (root `LICENSE`; the rules require a public-domain-equivalent licence, owner review 2026-11-02) and `NOTICE` lists the third-party parts (owner decision 2026-10-26).
 10. **Verify SDK facts against the installed SDK**, not against this file. Where they disagree, the SDK wins and this file gets corrected in the same commit.
 
@@ -232,26 +232,31 @@ SARBLOH/
                       game/ (arc_host.py, the only game access; games.py, the
                       ArcGame/Arcade wrapper moved from the deleted sarbloh/harness/ on 2026-10-02), llm/ (client.py + server.py
                       + bench.py, model-free; gemma.py / qwen.py hold everything model-specific; config `model` picks one)
-  Sarbloh-Experimentation/  copy of Sarbloh (2026-10-01) where daily experiments run; launcher
-                      kaggle/experimental/sarbloh_experimentation.ipynb (`kaggle_push.py experimentation`), 5 public
-                      dev games; daily verdict log experiments_<date>.md at the root (owner deletes it)
+  archive/            superseded code, kept for the record (2026-12-13): Sarbloh-2026-10-27/ (the old Sarbloh/, last
+                      changed 10-27; Sarbloh-Experimentation/ became Sarbloh/ because the 29 Oct submission, 24.50
+                      private, ran it) and alignment-authoring/ (play_script + export for hand-authored SFT traces,
+                      retired 10-20; its scripts/ stay gitignored)
   Alignment/          LoRA SFT + LoRA RL (E107, E108), torch+transformers+peft, no TRL: lora_sft.py (JSONL chat/tool
                       conversations or Prime sft_levels.jsonl rows -> assistant-only loss masks -> LoRA -> result card
                       with PASS/FAIL checks), lora_rl.py (GRPO on the same prompts, verifiable tool_match reward or a
                       module:function, KL to the adapter-disabled reference, init_adapter for SFT -> RL),
-                      data/smoke3.jsonl (3 hand-written Prime-style traces), alignment.ipynb (THE Kaggle notebook for
-                      both pipelines; edited directly; `kaggle_push.py alignment` refreshes its generated %%writefile
-                      source cells from the .py files and pushes the file as is)
+                      merge_lora.py; backends lora_sft_tunix.py (TPU), qwen4_exp_long.py (131k rows), nvfp4_experts.py
+                      (train on the NVFP4 checkpoint); long_probe.py; fixtures/smoke3.jsonl (3 hand-written traces);
+                      data/ (authored traces); notebooks/kaggle_t4_smoke.ipynb (Kaggle smoke notebook; edited directly;
+                      `kaggle_push.py alignment` refreshes its %%writefile cells from the .py files and the fixture),
+                      notebooks/colab_flash_next_sft.ipynb (the Flash-Next SFT run of 10-27); cloud/azure, cloud/runpod
+                      (runbooks + configs, run from Alignment/)
   eval/               scoring spine: official_score, bench, scoreboard, real_games, splits
   Writing/            the arXiv preprint (AAAI-27 style, \nocopyright): main.tex + sections/, references.bib, figures/
                       and data/ built by Writing/scripts/ (collect_data, extract_curves, make_perception_figure,
                       plot_results); `latexmk -pdf main.tex` in Writing/ -> output/main.pdf
   tests/              unit / component / regression
-  experiments/        one dir per experiment, E### prefixed
-  history/            LEDGER.md, ledger.jsonl, baselines.json
-  planning/           ROADMAP.md, MISTAKES.md, decisions/ADR-*.md
-  resources/          official/ papers/ repos/ web/ + INDEX.md
-  scripts/            local dev tooling: serve_llm.ps1, llm_smoke.py
+  Lab/                research record (moved here 2026-12-13):
+    experiments/      one dir per experiment, E### prefixed
+    history/          LEDGER.md, ledger.jsonl, baselines.json, kaggle_submissions.csv (all 33 submissions)
+    planning/         ROADMAP.md, MISTAKES.md, decisions/ADR-*.md
+    resources/        official/ papers/ repos/ web/ + INDEX.md
+  scripts/            local dev tooling: fetch_games.py (public games), serve_llm.ps1, llm_smoke.py, kaggle_push.py
   tools/llama.cpp/    local inference server binaries, gitignored
   runs/               traces, gitignored
 ```
@@ -262,39 +267,43 @@ READMEs. Third-party clones and downloaded model cards keep their own READMEs.
 ### kaggle/: the Kaggle workspace (tracked since 2026-10-01, except weights, staging and third-party code)
 ```
 kaggle/
-  main.ipynb                 THE submission notebook (stage 1: Duck bundle + our vLLM launcher)
+  submission.ipynb           the final submission (29 Oct, 24.50 private); AGENT_DIR = "Sarbloh" (was
+                             experimental/sarbloh_experimentation.ipynb until 2026-12-13)
   wheels.ipynb               internet ON: builds the offline vLLM wheelhouse + requirements.lock
-  experimental/              launchers not yet submitted (001_sarbloh.ipynb: sarbloh harness, stage 2)
+  sglang_nemotron_wheels.ipynb  internet ON: builds the SGLang wheelhouse
   reference/                 TufaLabs.ipynb, DuckQwen.ipynb (public Duck launchers, read-only)
-  archive/                   v-o-i-d*.ipynb, pre-reorg Jul-Aug 2026 (still tracked from before the ignore)
+  archive/                   retired launchers: duck_main.ipynb (stage 1, was main.ipynb), 002_prime, 007_vllm_bench,
+                             deepseek/glm/dsv4 trials; v-o-i-d*.ipynb (pre-reorg Jul-Aug 2026)
+  Winners/                   third-party winning solutions, local only (gitignored)
   datasets/                  what gets uploaded as Kaggle datasets
     sarbloh-agent/           LICENSE (MIT-0) + dataset-metadata.json; sarbloh/ rebuilt by kaggle_push.py
     models/local/            GGUFs for the RTX 4050 rig (models.json lists them)
     models/cloud/            models.json: RTX Pro 6000 models and where they live on Kaggle (no weights in the repo)
 ```
 - **Still ignored:** `.push/`, `datasets/models/`, `datasets/Taaf agent/`, `datasets/sarbloh-agent/sarbloh/`, `*.whl`
-  under `datasets/`, and `reference/` (third-party notebooks, licence UNCONFIRMED). The run prints `CONFIG` and the ledger row. Copy a notebook into `experiments/E###_*/` when a run is logged.
+  under `datasets/`, and `reference/` (third-party notebooks, licence UNCONFIRMED). The run prints `CONFIG` and the ledger row. Copy a notebook into `Lab/experiments/E###_*/` when a run is logged.
 - The **first cell prints the environment**: `nvidia-smi`, the Python and `arc_agi` versions, `list(GameAction)`,
   the model path and the config. Any UNCONFIRMED fact it settles is recorded in §2.
 - All knobs go in one `CONFIG` dict at the top, and every mechanism can be switched off from it.
-- The run prints a `LEDGER_ROW` JSON line and writes `sarbloh_summary.json`. Each run links to `experiments/E###_*/`.
+- The run prints a `LEDGER_ROW` JSON line and writes `sarbloh_summary.json`. Each run links to `Lab/experiments/E###_*/`.
 - Do not iterate on the RTX 6000 when a T4 or CPU run answers the question.
 
 ### eval/: the scoring spine
 `official_score.py` is the only scorer whose output goes in the ledger. `bench.py` is the benchmark driver,
 `scoreboard.py` shows standings, `components.py` does component evaluation, and `agent_loader.py` resolves the agent.
-`real_games/` holds the local environment replicas and `games_index.json`, `splits/` the frozen split, `suites/`
+`real_games/` holds the local environment replicas (gitignored since 2026-12-13; `scripts/fetch_games.py`
+downloads the versions pinned in `eval/games.lock.json`) and `games_index.json`, `splits/` the frozen split, `suites/`
 the component suites, and `probes/` the diagnostic probes. A number quoted without its split is not a result.
 Public-game RHAE is a smoke test, never evidence.
 
-### experiments/
+### Lab/experiments/
 One `E###_short_name/` per experiment; numbers are never reused. Copy `E000_TEMPLATE/`. Contents, in order:
 `hypothesis.md` (**before any code**: mechanism, prediction, kill criterion, the axis it varies), `config.yaml`
 (its hash goes in the ledger), `run.py` (a thin driver), `results.json` (written by the run) and `verdict.md`
 (kept, killed or inconclusive, and why). Negative results carry the same weight as positive ones.
 `BACKLOG.md` is the catalogue; a directory is created only when an experiment is opened.
 
-### history/
+### Lab/history/
 `LEDGER.md` is human-readable, append-only, newest first. `ledger.jsonl` has one row per scored run, and the plots
 and the paper read it. `baselines.json` holds named reference points. `legacy_scores/` holds pre-reorg results,
 which are **unattributed**.
@@ -305,11 +314,11 @@ which are **unattributed**.
 `uv run python tests/run_all.py [--only <name>]`. A broken test is fixed, or deleted with a recorded reason. It is
 never archived.
 
-### resources/
+### Lab/resources/
 Four folders: `official/` for dated spec and rules snapshots, `papers/` for PDFs (planning-phase arXiv set in
 `papers/arxiv/`), `repos/` for third-party clones (gitignored, read and never imported) and `web/` for scraped
 pages named `YYYY-MM-DD_domain_slug.md`, with the substance kept and numbers verbatim. Every item has a
-`.meta.yaml` (template: `_TEMPLATE.meta.yaml`). **`resources/INDEX.md` is the catalogue**: every paper with its
+`.meta.yaml` (template: `_TEMPLATE.meta.yaml`). **`Lab/resources/INDEX.md` is the catalogue**: every paper with its
 arXiv ID and why it is there, and every repo with its licence and commit. Record a clone's licence there before
 borrowing any code from it.
 
@@ -353,13 +362,14 @@ Agent runs, locally and on Kaggle, use the same `sarbloh.harness` code path:
 
 ```bash
 uv run python -m sarbloh.harness.local --games ls20 --max-actions 30      # local llama.cpp, OFFLINE games
-uv run python scripts/kaggle_push.py kernel                  # push kaggle/main.ipynb (starts a run)
+uv run python scripts/kaggle_push.py experimentation         # push kaggle/submission.ipynb (starts a run)
 uv run python scripts/kaggle_push.py dataset -m "..."        # stage 2: build + upload sarbloh-agent dataset
 uv run python scripts/kaggle_push.py status | output         # poll / download outputs into runs/
 ```
 Alignment (E107 SFT, E108 RL). The repo env has no torch. Tests run on CPU with a tiny random qwen3_5 model; the Kaggle
 run is a T4 with internet on, and the result cards are in `sft_out/` and `rl_out/` of the kernel output. Edit
-`Alignment/alignment.ipynb` directly (configs, flags); library code goes in `Alignment/*.py`, never in the generated cells:
+`Alignment/notebooks/kaggle_t4_smoke.ipynb` directly (configs, flags); library code goes in `Alignment/*.py`, never in the
+generated cells. The long-context and NVFP4 suites need the pinned versions (`transformers==5.19.0`, `peft==0.21.2`):
 ```bash
 uv run --with torch --with transformers --with peft --with matplotlib python tests/unit/test_alignment_sft.py
 uv run --with torch --with transformers --with peft --with matplotlib python tests/unit/test_alignment_rl.py

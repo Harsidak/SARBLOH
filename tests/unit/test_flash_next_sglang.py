@@ -1,11 +1,11 @@
 # --- path shim: these suites live in tests/ but import from the repo root ---
 import os as _os, sys as _sys
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-for _p in (_ROOT, _os.path.join(_ROOT, "Sarbloh-Experimentation")):  # qwen_flash_next.py lives only there
+for _p in (_ROOT, _os.path.join(_ROOT, "Sarbloh")):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 # --- end shim ---
-"""Qwen3.8-Flash-Next on SGLang with MTP (Sarbloh-Experimentation/harness/llm/qwen_flash_next.py), without a GPU:
+"""Qwen3.8-Flash-Next on SGLang with MTP (Sarbloh/harness/llm/qwen_flash_next.py), without a GPU:
 the spec is registered, the flags match the milestone-2 reference launch, the chain falls back to the 27B NVFP4
 chain, the launch command, the drafter view built from a fake drafter, and the FR-Spec hash checks."""
 import hashlib

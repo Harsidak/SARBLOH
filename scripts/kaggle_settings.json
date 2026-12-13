@@ -12,7 +12,7 @@
   "model_sources": [],
   "attach_sarbloh": false,
   "prime": {
-    "notebook": "kaggle/experimental/002_prime.ipynb",
+    "notebook": "kaggle/archive/002_prime.ipynb",
     "kernel_slug": "sarbloh-prime",
     "kernel_title": "SARBLOH prime",
     "datasets": [
@@ -25,7 +25,7 @@
     ]
   },
   "vllm_bench": {
-    "notebook": "kaggle/experimental/007_vllm_bench.ipynb",
+    "notebook": "kaggle/archive/007_vllm_bench.ipynb",
     "kernel_slug": "sarbloh-vllm-bench",
     "kernel_title": "SARBLOH vllm bench",
     "datasets": [
@@ -41,7 +41,7 @@
     ]
   },
   "experimentation": {
-    "notebook": "kaggle/experimental/sarbloh_experimentation.ipynb",
+    "notebook": "kaggle/submission.ipynb",
     "kernel_slug": "sarbloh-experimentation",
     "kernel_title": "SARBLOH experimentation",
     "datasets": [
@@ -54,7 +54,7 @@
     ]
   },
   "deepseek": {
-    "notebook": "kaggle/experimental/deepseek_experimentation.ipynb",
+    "notebook": "kaggle/archive/deepseek_experimentation.ipynb",
     "kernel_slug": "sarbloh-deepseek",
     "kernel_title": "SARBLOH deepseek",
     "datasets": [
@@ -68,7 +68,7 @@
     "docker_image": "gcr.io/kaggle-private-byod/python@sha256:37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461"
   },
   "dsv4_probe": {
-    "notebook": "kaggle/experimental/dsv4_probe.ipynb",
+    "notebook": "kaggle/archive/dsv4_probe.ipynb",
     "kernel_slug": "sarbloh-dsv4-probe",
     "kernel_title": "SARBLOH dsv4 probe",
     "datasets": [
@@ -81,7 +81,7 @@
     "docker_image": "gcr.io/kaggle-private-byod/python@sha256:37c64f7dd9c54116ecd1bcc88817c5469b88387388fade02bfa8bf3fc647d461"
   },
   "glm": {
-    "notebook": "kaggle/experimental/glm_experimentation.ipynb",
+    "notebook": "kaggle/archive/glm_experimentation.ipynb",
     "kernel_slug": "sarbloh-glm",
     "kernel_title": "SARBLOH glm",
     "datasets": [
@@ -92,7 +92,7 @@
     ]
   },
   "glm_probe": {
-    "notebook": "kaggle/experimental/glm_probe.ipynb",
+    "notebook": "kaggle/archive/glm_probe.ipynb",
     "kernel_slug": "sarbloh-glm-probe",
     "kernel_title": "SARBLOH glm probe",
     "datasets": [
@@ -103,14 +103,14 @@
     ]
   },
   "alignment": {
-    "notebook": "Alignment/alignment.ipynb",
+    "notebook": "Alignment/notebooks/kaggle_t4_smoke.ipynb",
     "kernel_slug": "sarbloh-alignment",
     "kernel_title": "SARBLOH alignment",
     "machine_shape": "NvidiaTeslaT4",
     "datasets": []
   },
   "alignment_tpu": {
-    "notebook": "kaggle/experimental/alignment_tpu.ipynb",
+    "notebook": "Alignment/notebooks/kaggle_tpu_tunix.ipynb",
     "kernel_slug": "sarbloh-alignment-tpu",
     "kernel_title": "SARBLOH alignment TPU",
     "machine_shape": "TpuV5E8",

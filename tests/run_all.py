@@ -59,6 +59,7 @@ KNOWN_WARNINGS: set[str] = set()
 _FAILS = re.compile(r"HARD FAILS:\s*(\d+)")
 _WARNS = re.compile(r"WARNINGS\s*:\s*(\d+)\s*->\s*(\[.*\])")
 _CHECKS = re.compile(r"CHECKS:\s*(\d+)")
+_PASSED = re.compile(r"(\d+)/(\d+) (?:checks )?passed")   # suites that print "n/m passed" instead
 _LIST = re.compile(r"HARD FAILS:\s*\d+\s*->\s*(\[.*\])")
 
 
@@ -96,7 +97,9 @@ def run_suite(path, timeout):
     mw = _WARNS.search(out)
     warns = _names(mw.group(2)) if mw else []
     mc = _CHECKS.search(out)
-    checks = int(mc.group(1)) if mc else out.count("  PASS ") + out.count("  ok ")
+    mp = _PASSED.search(out)
+    checks = (int(mc.group(1)) if mc else int(mp.group(2)) if mp
+              else out.count("  PASS ") + out.count("  ok "))
     return {"suite": os.path.basename(path), "exit": code, "secs": round(secs, 1),
             "checks": checks, "fails": fails, "fail_names": fail_names,
             "warns": warns, "output": out}
@@ -114,6 +117,11 @@ def main():
     ap.add_argument("-v", "--verbose", action="store_true",
                     help="print every suite's full output, not just failures")
     args = ap.parse_args()
+
+    if not glob.glob(os.path.join(ROOT, "eval", "real_games", "*", "*", "metadata.json")):
+        print("The public games are missing from eval/real_games/. Download them first:\n"
+              "    uv run python scripts/fetch_games.py")
+        return 1
 
     suites = sorted(glob.glob(os.path.join(HERE, "**", "test_*.py"), recursive=True))
     if args.only:
@@ -135,8 +143,8 @@ def main():
 
     print(f"\n  {'suite':<26}{'checks':>8}{'fails':>7}{'warns':>7}{'secs':>8}  status")
     for r in rows:
-        status = ("OK" if r["exit"] == 0 and not r["fails"]
-                  else ("TIMEOUT" if r["exit"] == 124 else "FAIL"))
+        status = ("FAIL" if r["exit"] not in (0, 124) or r["fails"] else "TIMEOUT" if r["exit"] == 124
+                  else "SKIP" if not r["checks"] else "OK")   # SKIP: exited cleanly but checked nothing
         print(f"  {r['suite']:<26}{r['checks']:>8}{r['fails']:>7}"
               f"{len(r['warns']):>7}{r['secs']:>8.1f}  {status}")
 
@@ -165,7 +173,8 @@ def main():
             print(f"\n{'=' * 74}\n{r['suite']}\n{'=' * 74}\n{r['output']}")
 
     total_checks = sum(r["checks"] for r in rows)
-    print(f"\n  {len(rows) - len(hard)}/{len(rows)} suites green   "
+    skipped = sum(1 for r in rows if not r["checks"] and r not in hard)
+    print(f"\n  {len(rows) - len(hard)}/{len(rows)} suites green ({skipped} skipped: nothing checked)   "
           f"{total_checks} checks   {len(all_warns)} warning(s) "
           f"({len(new_warns)} new)   {time.time() - t0:.0f}s")
 

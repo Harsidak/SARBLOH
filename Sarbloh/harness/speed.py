@@ -1,6 +1,6 @@
 """Speed of a Prime run: where each turn's time went, how many levels were cleared how fast, and what was wasted.
 
-    uv run python Sarbloh-Experimentation/harness/speed.py <run_dir> [--vs <other_run_dir>] [--window 45]
+    uv run python Sarbloh/harness/speed.py <run_dir> [--vs <other_run_dir>] [--window 45]
 
 <run_dir> is the folder with ``results.json`` (``.../prime_run``) or the folder above it. Sources:
 - ``games/<game_id>/transcript.jsonl``: one row per turn. A turn starts at the agent's last event before the request

@@ -228,7 +228,7 @@ def lab_gallery():
     Built with PIL at the engine's own resolution (no matplotlib resampling), so the tiles stay sharp."""
     from PIL import ImageDraw, ImageFont
     import matplotlib
-    R = W.parent / "experiments" / "E115_perception_lab" / "results"
+    R = W.parent / "Lab" / "experiments" / "E115_perception_lab" / "results"
     tiles = [("Exploded Inventory", "X1", (0, 60, 640, 575)), ("Surprise Map", "X2", (0, 28, 576, 604)),
              ("Visual Routines", "X3", (0, 28, 384, 412)), ("Look-alike Threads", "X4", (0, 28, 640, 668)),
              ("Foresight Strip", "X5", (0, 28, 320, 348)), ("Blueprint", "X6", (0, 28, 640, 668)),

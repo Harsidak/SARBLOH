@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use SARBLOH, please cite the paper."
+title: "SARBLOH: an offline, open-weight agent for ARC-AGI-3"
+authors:
+  - family-names: Banwait
+    given-names: Harsidak Singh
+version: 1.0.0
+date-released: 2026-12-13
+license: MIT-0
+repository-code: "https://github.com/Harsidak/SARBLOH"
+keywords:
+  - ARC-AGI-3
+  - interactive reasoning
+  - perception
+  - LLM agents
+preferred-citation:
+  type: article
+  title: "Transforming Integer Grids to Spatial Intuition: Perception, Not Planning, Governs ARC-AGI-3"
+  authors:
+    - family-names: Banwait
+      given-names: Harsidak Singh
+  year: 2026
+  identifiers:
+    - type: other
+      value: "arXiv:2611.06793"
+  url: "https://arxiv.org/abs/2611.06793"

@@ -1,7 +1,7 @@
 """Collects every number the paper plots into Writing/data/paper_data.json, each with its source.
 
 Sources: the Kaggle submission history (pulled 2026-10-26 with KaggleApi.competition_submissions, copied below), the
-best offline run's summary.json, the TAAF benchmark.json on the same server, experiments/E115 and E120 (the Gemini
+best offline run's summary.json, the TAAF benchmark.json on the same server, Lab/experiments/E115 and E120 (the Gemini
 ladder). Nothing here is typed from memory except where a comment names the experiment file it comes from."""
 
 import ast
@@ -33,11 +33,11 @@ SUBMISSIONS = [
     ("2026-10-26", 16.53, "sarbloh-experimentation", "memory by level, Duck-style drain, briefing map back on"),
 ]
 
-# experiments/E120_glm/hypothesis.md, the owner's Gemini experiment of 2026-09-29 (ls20, level 1).
+# Lab/experiments/E120_glm/hypothesis.md, the owner's Gemini experiment of 2026-09-29 (ls20, level 1).
 GEMINI = [("raw grid", 250, "200-300, game lost"), ("+ image", 18, "12-24"),
           ("+ board explained", 12, "12"), ("+ reason with code", 6, "6")]
 
-# experiments/E115_perception_lab/verdict.md: rubric /28 on two dev screenshots, text tokens per frame.
+# Lab/experiments/E115_perception_lab/verdict.md: rubric /28 on two dev screenshots, text tokens per frame.
 LAB = [("Legacy Encoder", 3, 3500), ("Exploded Inventory", 3, 180), ("Surprise Map", 4, 270), ("Look-alike Threads", 6, 140),
        ("Blueprint", 8, 100), ("Foresight Strip", 12, 140), ("Visual Routines", 15, 240), ("Role Ledger", 20, 380),
        ("Fused Briefing", 25, 370)]

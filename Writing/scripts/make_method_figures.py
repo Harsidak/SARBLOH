@@ -7,7 +7,7 @@ Sources (all real, nothing typed by hand except where a comment names the file t
   budget        Writing/figures/perception/tr87/{single_cap,shared}.txt from make_briefing_budget.py
   cache         runs/Qwen_Latest_19 (before) and runs/kaggle_sarbloh-experimentation_20261023_115157 (after),
                 prime_run/speed_turns.jsonl: cached / prompt tokens of every request
-  presentations experiments/E115_perception_lab/results/X7,X8/ls20_L1.png; Writing/figures/perception/ls20/
+  presentations Lab/experiments/E115_perception_lab/results/X7,X8/ls20_L1.png; Writing/figures/perception/ls20/
                 legacy_encoder.txt (arc_eye.py on the same screenshot)
   budget/ratio  Writing/data/error_budget.json from error_budget.py
 Run: uv run python Writing/scripts/make_method_figures.py
@@ -198,7 +198,7 @@ def cache_curve():
 
 # ---- three presentations of the same frame ------------------------------------------------------
 def presentations():
-    R = REPO / "experiments/E115_perception_lab/results"
+    R = REPO / "Lab/experiments/E115_perception_lab/results"
     lab = {n: (v, t) for n, v, t in json.loads((W / "data/paper_data.json").read_text(encoding="utf-8"))["lab"]}
     legacy = (FIG / "perception/ls20/legacy_encoder.txt").read_text(encoding="utf-8").splitlines()
     fig = plt.figure(figsize=(FULL, 3.35))

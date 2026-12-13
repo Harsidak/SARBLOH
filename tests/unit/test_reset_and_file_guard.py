@@ -1,12 +1,12 @@
 # --- path shim: these suites live in tests/ but import from the repo root ---
 import os as _os, sys as _sys
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh-Experimentation")   # these changes are in the experimentation copy only
+_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh")
 for _p in (_ROOT, _os.path.join(_ROOT, _PRIME)):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 # --- end shim ---
-"""The reset rule, the kernel's file guard and the prompt lines that came with them (Sarbloh-Experimentation):
+"""The reset rule, the kernel's file guard and the prompt lines that came with them:
 - config reset_move 0: "reset" in a path is refused whole and nothing is spent; after a GAME_OVER the host restarts
   the level itself with one RESET, prints its line and the GAME_OVER note, and the game plays on; no prompt line tells
   the model that a lost level restarts by itself (it drained its move bar to restart, run 10-26); reset_move above 0
@@ -185,7 +185,7 @@ try:
     r = k.execute("print('OBS', type(observe).__name__)")
     ok("helpers_still_work", "OBS function" in r.stdout, r.render(600))
     # the agent's own code folder: only the import system may read it
-    acting_src = Path(_ROOT) / "Sarbloh-Experimentation" / "harness" / "runtime" / "skills" / "acting.py"
+    acting_src = Path(_ROOT) / _PRIME / "harness" / "runtime" / "skills" / "acting.py"
     r = k.execute(f"open({str(acting_src)!r}).read()")
     ok("harness_source_refused", r.status == "error" and "PermissionError" in (r.error or ""), r.render(600))
     r = k.execute(f"print('LS', __import__('os').listdir({str(acting_src.parent)!r}))")

@@ -1,12 +1,12 @@
 # --- path shim: these suites live in tests/ but import from the repo root ---
 import os as _os, sys as _sys
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh-Experimentation")   # these changes are in the experimentation copy only
+_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh")
 for _p in (_ROOT, _os.path.join(_ROOT, _PRIME)):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 # --- end shim ---
-"""The append-only context (Sarbloh-Experimentation), the cold hand-over and the host-memory guard, without a model:
+"""The append-only context, the cold hand-over and the host-memory guard, without a model:
 - a real session on ls20 with a scripted model: every request starts with the whole previous request word for word,
   its last message included, then that request's reply, except right after a rewrite (drain, trim, reset); the
   hybrid model's prefix cache needs this, as the server keeps its recurrent state only at the end of an earlier

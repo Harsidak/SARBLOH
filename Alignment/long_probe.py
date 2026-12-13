@@ -1,6 +1,6 @@
 """Go/no-go probe for long-row LoRA SFT: can this machine train this model on rows of 8k ... 131k tokens, and how fast?
 
-    python long_probe.py --config azure/flash_next.json [--lengths 8192,32768,65536,131072] [--steps 2]
+    python long_probe.py --config cloud/azure/flash_next.json [--lengths 8192,32768,65536,131072] [--steps 2]
 
 Loads the model and LoRA exactly as lora_sft.py does (same config file), then for each length runs ``--steps``
 training steps (forward + backward + optimizer) on a random-token row whose last quarter is the target, as in real

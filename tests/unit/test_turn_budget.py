@@ -1,12 +1,12 @@
 # --- path shim: these suites live in tests/ but import from the repo root ---
 import os as _os, sys as _sys
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh-Experimentation")   # these changes are in the experimentation copy only
+_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh")
 for _p in (_ROOT, _os.path.join(_ROOT, _PRIME)):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 # --- end shim ---
-"""The turn's thinking budget, the memory kept out of the prompt, and no board text (Sarbloh-Experimentation):
+"""The turn's thinking budget, the memory kept out of the prompt, and no board text:
 - config defaults: max_inner_requests 12, turn_yield_tokens 16384, a 12000-token reply cap that survives fit_context, memory.in_context off,
   perception.ascii on, code_graph on; with ascii off the system prompt says the board is not shown, and the memory
   is not shown;

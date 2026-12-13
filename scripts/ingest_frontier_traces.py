@@ -28,10 +28,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-# Ensure Sarbloh-Experimentation is importable
+# Make the agent package (Sarbloh/harness) importable
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SARBLOH_EXP = REPO_ROOT / "Sarbloh-Experimentation"
-for p in (REPO_ROOT, SARBLOH_EXP):
+AGENT_ROOT = REPO_ROOT / "Sarbloh"
+for p in (REPO_ROOT, AGENT_ROOT):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 

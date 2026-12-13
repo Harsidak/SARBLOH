@@ -1,12 +1,12 @@
 # --- path shim: these suites live in tests/ but import from the repo root ---
 import os as _os, sys as _sys
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh-Experimentation")   # PRIME_DIR=Sarbloh tests the older copy
+_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh")
 for _p in (_ROOT, _os.path.join(_ROOT, _PRIME)):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 # --- end shim ---
-"""E111 priority scheduler without a model (experiments/E111_priority_scheduler): the priority formula, who gets a
+"""The priority scheduler without a model: the priority formula, who gets a
 free slot, the quantum hand-over, the level-up re-compete, stop wakes a waiter, no starvation of fresh games, and
 the run.py wiring (all games alive, only `slots` on the LLM at once)."""
 import json
@@ -283,6 +283,10 @@ from harness import run as prime_run  # noqa: E402
 
 seen = {"max_live": 0, "live": 0}
 lock = threading.Lock()
+# Every fake game waits here until all five are running. Without it, a fast game could finish its three calls before
+# a slow thread started (seen under a parallel test run), and max_live < 5 read as a scheduler bug. If run_games does
+# not start every game at once, the barrier times out and max_live stays below 5, so the check still fails as it should.
+all_started = threading.Barrier(5, timeout=20)
 
 
 class FakeGame:
@@ -302,6 +306,10 @@ def fake_play_game(game, cfg, llm, run_dir, stop_event, soft_end, scheduler=None
     with lock:
         seen["live"] += 1
         seen["max_live"] = max(seen["max_live"], seen["live"])
+    try:
+        all_started.wait()
+    except threading.BrokenBarrierError:
+        pass
     for _ in range(3):
         w.chat([])
     w.close()

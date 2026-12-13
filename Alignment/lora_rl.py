@@ -58,6 +58,7 @@ DEFAULTS: dict[str, Any] = {
     "eval_path": None,                # None = evaluate on the training prompts
     "max_samples": None,
     "filter_cleared": False,
+    "exclude_games": [],              # as lora_sft: drop rows whose game_id starts with one of these (held-out games)
     "images": "placeholder",
     "turns": "last",                  # all | last: which assistant turns become prompts
     "template_kwargs": {},

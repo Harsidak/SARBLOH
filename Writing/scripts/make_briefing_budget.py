@@ -2,7 +2,7 @@
 
 Both boxes come from the same Briefing object built by the agent's own code (Sarbloh/harness). "Single cap" lists
 every fact in the engine's order and stops after 30 fact and guess lines, which is what the line cap did before
-Briefing.lines() shared the lines between fact kinds (experiments/E116_x8_perception/hypothesis.md, 2026-10-03).
+Briefing.lines() shared the lines between fact kinds (Lab/experiments/E116_x8_perception/hypothesis.md, 2026-10-03).
 "Shared" is Briefing.lines(30), the policy the agent runs now. Writes Writing/figures/perception/tr87/*.txt and
 prints the per-kind counts. Run: uv run python Writing/scripts/make_briefing_budget.py
 """

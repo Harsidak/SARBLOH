@@ -1,7 +1,7 @@
 [project]
 name = "sarbloh"
-version = "0.1.0"
-description = "Verified-only memory architecture for interactive reasoning agents (ARC-AGI-3)"
+version = "1.0.0"
+description = "An offline, open-weight ARC-AGI-3 agent: a deterministic perception engine and a code-acting loop"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
@@ -22,8 +22,9 @@ notebook = ["ipykernel", "jupyterlab", "matplotlib", "pandas", "tqdm"]
 # Client side of the LLM loop. Local server is llama.cpp (tools/llama.cpp), Kaggle server is vLLM; both speak the
 # OpenAI API, so harness code is identical and only the base URL changes.
 llm = ["openai", "huggingface_hub[hf_xet]", "pillow"]
-# LoRA SFT (the default training route, CLAUDE.md §0). Opt-in: large download, CUDA wheels.
-train = ["torch", "transformers", "peft", "accelerate", "datasets", "bitsandbytes"]
+# LoRA SFT + GRPO (Alignment/). Opt-in: large download, CUDA wheels. transformers/peft/accelerate are pinned to the
+# versions the long-context and NVFP4 suites pass on (older transformers lacks qwen_sparse_attention).
+train = ["torch", "transformers==5.19.0", "peft==0.21.2", "accelerate==1.15.0", "datasets", "bitsandbytes"]
 
 [tool.uv]
 default-groups = ["dev", "notebook", "llm"]

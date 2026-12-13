@@ -1,0 +1,23 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  cpu-suites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install the base environment
+        run: uv sync
+      - name: Download the public games
+        run: uv run python scripts/fetch_games.py
+      - name: Run the CPU test suites
+        run: uv run python tests/run_all.py

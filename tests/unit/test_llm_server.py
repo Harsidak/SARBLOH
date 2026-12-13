@@ -1,12 +1,12 @@
 # --- path shim: these suites live in tests/ but import from the repo root ---
 import os as _os, sys as _sys
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh")   # PRIME_DIR=Sarbloh-Experimentation tests the copy
+_PRIME = _os.environ.get("PRIME_DIR", "Sarbloh")
 for _p in (_ROOT, _os.path.join(_ROOT, _PRIME)):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 # --- end shim ---
-"""E007 serving layer without a GPU: model specs and the config switch, the Gemma tool-argument repair, the
+"""The serving layer without a GPU: model specs and the config switch, the Gemma tool-argument repair, the
 ServerGate (ready, ramp, fail), the client against a fake OpenAI server that drops connections while "restarting",
 the watchdog's freeze detector and restart policy, and model-name hygiene of the shared files.
 """
@@ -44,11 +44,11 @@ except ValueError:
 for spec in (g, q):
     ok(f"{spec.name}_chain_in_profiles", all(p in spec.profiles for p in spec.profile_chain))
     ok(f"{spec.name}_profiles_have_len_and_weights",
-       all(spec.max_model_len(n) > 0 and p["model_dataset"] for n, p in spec.profiles.items()))  # E112: SGLang uses --context-length
+       all(spec.max_model_len(n) > 0 and p["model_dataset"] for n, p in spec.profiles.items()))  # SGLang uses --context-length
 ok("no_cross_parsers", not any("qwen" in json.dumps(p["flags"]) for p in g.profiles.values())
    and not any("gemma" in json.dumps(p["flags"]) for p in q.profiles.values()))
 cq, cg = build_config({"model": "qwen"}), build_config({"model": "gemma"})
-# Sarbloh selects the E008 toolset by config; Sarbloh-Experimentation (E118) has no toolset setting, only those tools.
+# The agent has no toolset setting: it always gets the one Python tool.
 ok("config_default_is_qwen_e008", build_config()["model"] == "qwen"
    and build_config()["agent"].get("toolset", "e008") == "e008")
 ok("config_qwen_sampling", cq["llm"]["model"] == q.served_model_name and cq["llm"]["temperature"] == 1.0
@@ -175,7 +175,7 @@ except Exception as exc:  # the first attempt may hit "drop" before the gate goe
     ok("client_inflight_survives_restart", False, repr(exc))
 ok("client_restart_costs_at_most_one_retry", llm.usage.failures - gate2_failures <= 1)
 
-# The whole call is bounded by timeout_s (E006: 900 s x 4 retries).
+# The whole call is bounded by timeout_s (900 s x 4 retries).
 Fake.mode = "500"
 llm3 = LLM({"base_url": base, "model": "m", "retries": 10}, gate=ServerGate())
 t = time.monotonic()
@@ -210,7 +210,7 @@ ok("parse_metrics", m["vllm:num_requests_running"] == 3 and m["vllm:prefix_cache
 
 tmp = Path(tempfile.mkdtemp(prefix="e007_"))
 # A chain naming another model's profiles fails at construction, not as one KeyError per profile at launch (the
-# 2026-10-01 Kaggle run: a stale E006 notebook forced the gemma chain on model "qwen").
+# 2026-10-01 Kaggle run: a stale notebook forced the gemma chain on model "qwen").
 try:
     LlmServer(q, {"port": 1, "site_dir": str(tmp / "bad"), "profile_chain": ["gemma_fast", "qwen_fp8"]}, tmp)
     ok("chain_unknown_profile_fails_fast", False)
@@ -320,7 +320,7 @@ broken = ModelSpec(name="b", served_model_name="b", profile_chain=["rt"], llm={}
 bsrv = LlmServer(broken, {"port": 1, "site_dir": str(tmp / "site3"), "startup_timeout_s": 1}, tmp, deadline=None)
 ok("runtime_failure_fails_profile_only", bsrv._start_profile("rt") is False
    and "not attached" in bsrv.attempts[-1]["error"])
-# E008: Qwen3.8-27B-FP8 with one image per prompt, then the same profile text-only.
+# Qwen3.8-27B-FP8 with one image per prompt, then the same profile text-only.
 ok("qwen_chain_is_fp8_vision_then_text", q.profile_chain == ["qwen_fp8_vision", "qwen_fp8"]
    and all(q.profiles[p]["model_dataset"] == qwen.FP8 and not q.profiles[p].get("runtime") for p in q.profile_chain))
 vf, tf = q.profiles["qwen_fp8_vision"]["flags"], q.profiles["qwen_fp8"]["flags"]

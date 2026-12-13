@@ -1,11 +1,11 @@
 # --- path shim: these suites live in tests/ but import from the repo root ---
 import os as _os, sys as _sys
 _ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-for _p in (_ROOT, _os.path.join(_ROOT, "Sarbloh-Experimentation")):  # deepseek_v4.py lives only there
+for _p in (_ROOT, _os.path.join(_ROOT, "Sarbloh")):
     if _p not in _sys.path:
         _sys.path.insert(0, _p)
 # --- end shim ---
-"""DeepSeek-V4-Flash on SGLang (Sarbloh-Experimentation/harness/llm/deepseek_v4.py), without a GPU: the spec is
+"""DeepSeek-V4-Flash on SGLang (Sarbloh/harness/llm/deepseek_v4.py), without a GPU: the spec is
 registered, the flags are the ones read in the 0.5.20 wheel, the thinking switch and effort reach the server in DSV4's
 terms (and Qwen's requests are unchanged), the text view drops Vision-Exp's vision tensors byte for byte, and the
 bench helpers read the prefix-cache count from a reply's usage."""
