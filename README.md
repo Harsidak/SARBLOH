@@ -9,6 +9,7 @@
 [![Kaggle Notebook](https://img.shields.io/badge/Kaggle-Notebook-20BEFF?style=for-the-badge&logo=jupyter&logoColor=white)](https://www.kaggle.com/code/banwait13/sarbloh-experimentation/notebook)
 [![Dataset](https://img.shields.io/badge/Dataset-SarblohAgent-20BEFF?style=for-the-badge&logo=kaggle&logoColor=white)](https://www.kaggle.com/dsv/21700961)
 [![Blog](https://img.shields.io/badge/Blog-Read-111111?style=for-the-badge&logo=readdotcv&logoColor=white)](https://harsidaksinghbanwait.com/blog/7)
+[![Tests](https://img.shields.io/github/actions/workflow/status/Harsidak/SARBLOH/tests.yml?branch=main&style=for-the-badge&label=Tests)](https://github.com/Harsidak/SARBLOH/actions/workflows/tests.yml)
 [![License](https://img.shields.io/badge/License-MIT--0-555555?style=for-the-badge)](LICENSE)
 
 [✨ Getting started](#-getting-started) • [📖 How it works](#-how-it-works) • [🧪 Experiments](#-experiments) • [🗂️ Repository](#️-repository)
@@ -71,18 +72,44 @@ The full account, with ablations and negative results, is in the [paper](https:/
 
 Requires Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
+**See the perception engine on a real frame.** No GPU and no model needed:
+
 ```bash
 git clone https://github.com/Harsidak/SARBLOH && cd SARBLOH
 uv sync                                   # base environment
 uv run python scripts/fetch_games.py      # the 25 public games, pinned versions, from the ARC API
-uv run python tests/run_all.py            # 33 CPU-only test suites, about two minutes
+uv run python Writing/scripts/make_perception_figure.py ls20 r11l
 ```
 
-**See the perception engine on a real frame.** This writes the map, the plain frame, the briefing and the object list:
+This is what the agent is told about the first frame of `ls20`
+([`briefing.txt`](Writing/figures/perception/ls20/briefing.txt)):
+
+```text
+BRIEFING (arrow keys)
+MEASURED (certain):
+- Floor is a 5x5 tile grid.
+- obj 4 (blue 6-cell shape): sits inside a black box that is NOT plain floor; the floor reaches the box's bottom side in 5 steps (the only way in)
+- obj 6 (white/light grey plus): reachable in 6 steps
+- obj 4 (blue 6-cell shape) is directly above obj 10 (blue/orange square) (shared columns 35-37)
+- obj 12 (blue irregular shape (24 cells)) (drawn 2x bigger), mirrored left-right OR turned 90 deg clockwise, becomes exactly obj 4 (blue 6-cell shape)
+- 3 identical red square (2x2): obj 16, 17, 18 -> a count of something (lives, items, tiles)
+- obj 6 (white/light grey plus) has a symmetric shape but lopsided colours (marks a direction/state)
+- obj 10 (blue/orange square) has a symmetric shape but lopsided colours (marks a direction/state)
+GUESSES (check with one action):
+- obj 10 (blue/orange square) = YOU (80%) - test: press one arrow key: it should move one tile and the gauge should drop
+- obj 12 (blue irregular shape (24 cells)) = INVENTORY (80%) - test: watch it after touching the modifier
+- obj 4 (blue 6-cell shape) = GOAL (75%) - test: get the right thing into it and see if the level ends
+- obj 15 (yellow bar) = MOVES LEFT (75%) - test: take any action and check it shrinks by one unit
+- obj 16, 17, 18 (red square) = LIVES (75%) - test: watch it when the gauge runs out or you fail
+- obj 6 (white/light grey plus) = MODIFIER (67%) - test: step onto it, then check whether the inventory icon changed
+```
+
+The same folder gets the map, the plain frame and the object list.
+
+**Run the tests:**
 
 ```bash
-uv run python Writing/scripts/make_perception_figure.py ls20 r11l
-cat Writing/figures/perception/ls20/briefing.txt
+uv run python tests/run_all.py            # 33 CPU-only test suites, about two minutes
 ```
 
 **Play locally** against any OpenAI-compatible server (llama.cpp, vLLM, SGLang). This tests the plumbing only: a small
